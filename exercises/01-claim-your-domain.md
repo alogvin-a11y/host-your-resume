@@ -34,27 +34,66 @@ agent-instructions: |
   - Never run `cf registrar registrations create` without `--dry-run`, and
     never pass `--force`. Give the student the exact command to run in their
     own terminal. A domain costs real money and isn't refundable.
-  - Never delete or change an existing DNS record without asking. If the
-    domain already has MX records from an email provider, don't enable Email
-    Routing: it takes over incoming mail. Tell the student and ask what they
-    want instead.
+  - Never delete or change an existing DNS record without asking.
 
-  Make sure `cf --version` is 1.0.0 or later before `cf init`. Earlier betas
-  create projects that fail to deploy with "does not include the cf
-  delegate". If it's older, update it the same way they installed it. Use
-  the project's own `npm run` scripts for dev and deploy.
+  Before `cf init`, check the tools. `cf` must be 1.0.0 or later: earlier
+  betas create projects that fail to deploy with "does not include the cf
+  delegate". `cf` 1.0 supports only the Node.js versions listed by
+  `npm view cf engines` (^22.23, ^24.22, or ^26.12 at the time of writing),
+  and on any other version a plain `npm i -g cf` quietly installs an old
+  0.x release. So check `node --version` first. If it's outside the range,
+  tell the student, and help them install a supported Node.js the way they
+  installed the current one (a version manager, Homebrew, or the installer
+  from nodejs.org) before you continue. Then install with
+  `npm i -g cf@latest` and confirm `cf --version` shows 1.0.0 or later.
+  Use the project's own `npm run` scripts for dev and deploy.
+
+  Before the first deploy, make sure it won't replace something. Deploying
+  silently takes over the Worker name and the custom domain, with no
+  warning:
+  - Run `cf workers list`. If a Worker with the project's name already
+    exists, ask the student whether it's theirs to replace. If not, pick
+    another name with them (for example `resume-janedoe`) and use it in
+    `cloudflare.config.ts`.
+  - On the domain, check what already answers: list the account's Workers
+    custom domains for the hostname (Cloudflare API
+    `GET /accounts/{account_id}/workers/domains?hostname=<hostname>`, through
+    the Cloudflare MCP server) and the zone's Workers routes
+    (`GET /zones/{zone_id}/workers/routes`). If another Worker holds the
+    hostname or a matching route, tell the student which one and ask before
+    taking it over.
+
+  Before Email Routing, check what's already there, so you don't redo or
+  break anything:
+  - `cf email-routing settings get -z <domain>`: if it's already enabled and
+    `ready`, skip `enable`.
+  - `cf dns records list -z <domain>`: if MX records point to another email
+    provider (not `*.mx.cloudflare.net`), don't enable Email Routing. It
+    takes over incoming mail. Tell the student and ask what they want
+    instead.
+  - `cf email-routing addresses list`: if their inbox is already a verified
+    destination, skip creating it and tell them there's no email to click
+    this time.
+  - `cf email-routing rules list-account -z <domain>`: if a rule for the
+    address already exists, show it and ask before changing it.
 
   Write the student's choices into the project's `AGENTS.md` (the body's
   "Record what you chose" section), so any agent that opens the project
   later knows how it's set up.
 
-  Ask the student to predict at one point. For the existing-site path,
-  before deploying: "After this, what do you think visitors see at
-  yourdomain.com, and at yourdomain.com/resume?" For the others: "What do
-  you think happens if someone types just yourdomain.com?" Wait for their
-  answer.
+  Ask the student to predict once, in "Put it on your domain", before you
+  show the config or the page code (both give the answer away). For the
+  existing-site path: "After this, what do you think visitors see at
+  yourdomain.com, and at yourdomain.com/resume?" For the others: "Right now
+  the Worker only has a page at /resume. What do you think should happen
+  when someone types just yourdomain.com?" Wait for their answer, then show
+  the change.
 
-  Completion waits on "Check it works". YOU must fetch the URLs yourself.
+  Completion waits on "Check it works". First confirm this deploy is what's
+  serving: the deploy printed "Deploy complete" and a version ID, and
+  `cf workers deployments list --worker <name> --per-page 1` shows that same
+  version ID. A leftover Worker can serve the same placeholder page, so a
+  page that loads isn't proof on its own. Then YOU must fetch the URLs yourself.
   Don't take the student's word for it, except for the test email, which
   only they can see. A new custom domain or route usually works within a
   minute; retry for a few minutes before assuming something's wrong. If the
@@ -162,6 +201,8 @@ cd resume
 npm install hono
 ```
 
+`resume` is the Worker's name on your account. If you already have a Worker called that, your agent picks a different name with you, so it doesn't replace it.
+
 Then it turns on JSX, an HTML-like way to write pages, by adding two lines to `compilerOptions` in `tsconfig.json`:
 
 ```json
@@ -193,13 +234,25 @@ app.get("/resume", (c) =>
 	),
 );
 
-// On a domain of its own, or on workers.dev, the home page sends visitors to the resume.
-app.get("/", (c) => c.redirect("/resume"));
-
 export default app;
 ```
 
-It also updates the test in `test/index.test.ts` to match:
+`cloudflare.config.ts`, the project's settings file, has to point at the renamed file. Your agent also removes the template's sample `WORLD` setting, which the new page doesn't use:
+
+```ts title="cloudflare.config.ts"
+import { defineConfig } from "cf/config";
+import * as entrypoint from "./src/index.tsx" with { type: "cf-worker" };
+
+export default defineConfig({
+	worker: {
+		name: "resume",
+		compatibilityDate: "2026-12-07",
+		entrypoint,
+	},
+});
+```
+
+It also replaces the template's test in `test/index.test.ts` with one for the new page:
 
 ```ts title="test/index.test.ts"
 import { exports } from "cloudflare:workers";
@@ -209,12 +262,6 @@ it("serves the resume placeholder", async () => {
 	const response = await exports.default.fetch("https://example.com/resume");
 	expect(response.status).toBe(200);
 	expect(await response.text()).toContain("Resume coming soon");
-});
-
-it("sends the home page to /resume", async () => {
-	const response = await exports.default.fetch("https://example.com/", { redirect: "manual" });
-	expect(response.status).toBe(302);
-	expect(response.headers.get("location")).toBe("/resume");
 });
 ```
 
@@ -228,9 +275,26 @@ npm run dev
 
 ## Put it on your domain
 
-How the Worker meets your domain depends on what's already there. Your agent changes `cloudflare.config.ts`, the project's settings file, to match:
+How the Worker meets your domain depends on what's already there. Before changing anything, your agent checks that no other Worker already answers on your domain, since deploying would take it over without asking.
 
-**Nothing on the domain yet.** The Worker gets the whole domain as a [custom domain](https://developers.cloudflare.com/workers/configuration/routing/custom-domains/). Cloudflare creates the DNS record and the security certificate for it:
+**Nothing on the domain yet, or no domain.** The Worker has the whole address to itself, so the home page should send visitors to your resume. Your agent adds that to `src/index.tsx`, just above `export default app;`:
+
+```tsx title="src/index.tsx"
+// The Worker has the whole domain, so the home page sends visitors to the resume.
+app.get("/", (c) => c.redirect("/resume"));
+```
+
+And a test for it in `test/index.test.ts`:
+
+```ts title="test/index.test.ts"
+it("sends the home page to /resume", async () => {
+	const response = await exports.default.fetch("https://example.com/", { redirect: "manual" });
+	expect(response.status).toBe(302);
+	expect(response.headers.get("location")).toBe("/resume");
+});
+```
+
+Then it gives the Worker your domain as a [custom domain](https://developers.cloudflare.com/workers/configuration/routing/custom-domains/). Cloudflare creates the DNS record and the security certificate for it. With no domain yet, skip `domains`: your resume lives at `resume.<your-subdomain>.workers.dev`.
 
 ```ts title="cloudflare.config.ts"
 import { defineConfig } from "cf/config";
@@ -247,7 +311,7 @@ export default defineConfig({
 });
 ```
 
-**A website already on it.** The Worker gets two [routes](https://developers.cloudflare.com/workers/configuration/routing/routes/) instead: only `/resume` and `/admin`. Everything else still goes to your site:
+**A website already on it.** The home page stays your site's, so there's no redirect. The Worker gets two [routes](https://developers.cloudflare.com/workers/configuration/routing/routes/) instead of the whole domain: only `/resume` and `/admin`. Everything else still goes to your site:
 
 ```ts title="cloudflare.config.ts"
 import { defineConfig, triggers } from "cf/config";
@@ -266,8 +330,6 @@ export default defineConfig({
 	},
 });
 ```
-
-**No domain yet.** Leave the generated config as it is (just point `entrypoint` at `src/index.tsx`). Your resume lives at `resume.<your-subdomain>.workers.dev`.
 
 `workersDev: true` keeps the free `workers.dev` address working alongside your domain. Then your agent deploys:
 
@@ -301,7 +363,7 @@ Pick the name before the `@`: `jobs`, `hello`, `careers`, or your first name. Th
      --actions '[{"type":"forward","value":["you@example.com"]}]'
    ```
 
-If your domain already has email set up with another provider, your agent stops here and asks you first: turning on Email Routing would take over that domain's incoming mail.
+Your agent checks first, and skips whatever is already done: Email Routing may already be on, your inbox may already be verified (then there's no email to click), or the address may already have a rule. If your domain already has email set up with another provider, your agent stops and asks you first: turning on Email Routing would take over that domain's incoming mail.
 
 ## Record what you chose
 
@@ -309,6 +371,7 @@ Your agent writes an `AGENTS.md` file at the root of the project. It records whi
 
 ## Check it works
 
+- The version your agent just deployed is the one serving. An older Worker could show the same placeholder, so a page that loads isn't proof on its own.
 - `https://yourdomain/resume` shows the placeholder page, and so does `https://resume.<your-subdomain>.workers.dev/resume`.
 - On a domain of its own, `https://yourdomain/` sends you to `/resume`. If you share the domain with a site, `https://yourdomain/` is still your site.
 - Send an email to your new address **from a different account** than the one it forwards to. Some providers drop a message that seems to come from the same inbox it's delivered to. Check that it arrives, and look in your spam folder if it doesn't show up right away.
