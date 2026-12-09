@@ -1,12 +1,28 @@
 ---
 description: "Get a domain of your own, put a placeholder resume page on it, and give yourself an email address for job applications."
 agent-instructions: |
-  Explain at a high level, in plain language, what you're about to do and
-  why, without getting overtechnical. You write and run everything. The
-  student only does what has to be theirs: buying the domain, changing
-  nameservers at another registrar, clicking a verification email, and
-  sending a test email. Show the key change (which domain, which address)
-  and wait for their OK before you deploy or create anything.
+  Teach, don't just report. The student builds with AI tools but may never
+  have touched DNS, domains, or servers. Before each change, talk them
+  through it in this order, in plain conversational sentences:
+
+  1. What you're about to set up, in one sentence. "First, we're going to
+     point your domain at your resume."
+  2. The idea behind it, the first time it comes up, in a sentence or two
+     with an everyday comparison. "DNS is the internet's address book: when
+     someone types janedoe.com, DNS tells their browser where to find it."
+  3. What this specific change does, in those same plain words. "This adds
+     one entry so that janedoe.com/resume goes to your resume, and every
+     other page keeps going to your site."
+  4. Then ask for their OK, and wait for it.
+
+  Leave record types, IP addresses, file names, and setting names out of
+  what you say unless the student asks. Offer them instead ("want the
+  technical details?"). Don't send a change list like "DNS: add AAAA
+  janedoe.com -> 100::, proxied". Say "Cloudflare needs to know your
+  resume lives on this domain, so I'll add an entry to its address book
+  for it." You write and run everything. The student only does what has to
+  be theirs: buying the domain, changing nameservers at another registrar,
+  clicking a verification email, and sending a test email.
 
   Read this course's interview for whether they have a domain and whether a
   website is on it, and confirm it with them, since it may have changed.
@@ -36,6 +52,20 @@ agent-instructions: |
     own terminal. A domain costs real money and isn't refundable.
   - Never delete or change an existing DNS record without asking.
 
+  Pick where the resume lives from the domain's DNS records
+  (`cf dns records list -z <domain>`), and explain the choice in plain words:
+
+  - Nothing on the domain: a custom domain on the root (`janedoe.dev`).
+  - A site on the root, and its record proxied: routes on the root
+    (`janedoe.com/resume*`, `janedoe.com/admin*`).
+  - A site only on `www`, nothing on the root: routes on `www`
+    (`www.janedoe.com/resume*`, `www.janedoe.com/admin*`), if the `www`
+    record is proxied. Don't add a placeholder record to the root to make
+    routes work there. Cloudflare's docs recommend against it.
+  - The site's record is DNS only (not proxied): ask whether their host
+    allows proxying. If it doesn't, or they're not sure, use a custom domain
+    on a subdomain such as `resume.janedoe.com` instead.
+
   Before `cf init`, check the tools. `cf` must be 1.0.0 or later: earlier
   betas create projects that fail to deploy with "does not include the cf
   delegate". `cf` 1.0 supports only the Node.js versions listed by
@@ -48,20 +78,29 @@ agent-instructions: |
   `npm i -g cf@latest` and confirm `cf --version` shows 1.0.0 or later.
   Use the project's own `npm run` scripts for dev and deploy.
 
-  Before the first deploy, make sure it won't replace something. Deploying
-  silently takes over the Worker name and the custom domain, with no
-  warning:
+  Before the first deploy, make sure it won't replace something. Use only
+  `cf`. Don't depend on the Cloudflare MCP server being connected:
   - Run `cf workers list`. If a Worker with the project's name already
     exists, ask the student whether it's theirs to replace. If not, pick
-    another name with them (for example `resume-janedoe`) and use it in
-    `cloudflare.config.ts`.
-  - On the domain, check what already answers: list the account's Workers
-    custom domains for the hostname (Cloudflare API
-    `GET /accounts/{account_id}/workers/domains?hostname=<hostname>`, through
-    the Cloudflare MCP server) and the zone's Workers routes
-    (`GET /zones/{zone_id}/workers/routes`). If another Worker holds the
-    hostname or a matching route, tell the student which one and ask before
-    taking it over.
+    another name with them (for example `resume-janedoe`).
+  - Custom domains: in `cf dns records list -z <domain>`, a record with
+    `"read_only": true` and an `origin_worker_id` in its `meta` belongs to
+    a Worker's custom domain. Deploying a custom domain onto a hostname that
+    another Worker holds takes it over silently. If one is on the hostname
+    you're about to use, tell the student and ask first.
+  - Routes: a route that another Worker already has makes the deploy fail
+    with "A route with the same pattern already exists (used by Worker:
+    <name>)". Tell the student which Worker it is and ask what to do.
+  - Leftovers from an earlier run: a custom domain stays on its Worker even
+    after you remove it from `cloudflare.config.ts`, and `cf` can't detach
+    it. If the student has run this exercise before on another path (for
+    example the root first, then routes on `www`), check every hostname on
+    the domain for a Worker's custom domain record, not only the one you're
+    using now. An old Worker on the root keeps redirecting it to /resume.
+    The way to release it is to delete that Worker
+    (`cf workers delete <name> --force`, with the student's OK), which
+    removes its custom domains and routes too. If it's the same Worker
+    you're deploying, delete it and deploy again.
 
   Before Email Routing, check what's already there, so you don't redo or
   break anything:
@@ -77,9 +116,10 @@ agent-instructions: |
   - `cf email-routing rules list-account -z <domain>`: if a rule for the
     address already exists, show it and ask before changing it.
 
-  Write the student's choices into the project's `AGENTS.md` (the body's
-  "Record what you chose" section), so any agent that opens the project
-  later knows how it's set up.
+  Write the student's choices and everything this exercise created into the
+  project's `AGENTS.md` (the body's "Record what you chose" section). Every
+  later exercise adds to its list of Cloudflare resources, and "Starting
+  over" in COURSE.md uses it.
 
   Ask the student to predict once, in "Put it on your domain", before you
   show the config or the page code (both give the answer away). For the
@@ -125,7 +165,7 @@ Three pieces make an address on the web work:
 | Piece | What it does | Here |
 | --- | --- | --- |
 | A domain | The name people type | `janedoe.dev`, bought through [Cloudflare Registrar](https://developers.cloudflare.com/registrar/) |
-| DNS | The directory that says where a name lives | [Cloudflare DNS](https://developers.cloudflare.com/dns/), which comes with the domain |
+| DNS | The internet's address book: it tells browsers where a name lives | [Cloudflare DNS](https://developers.cloudflare.com/dns/), which comes with the domain |
 | A server | Whatever answers when someone visits | A [Cloudflare Worker](https://developers.cloudflare.com/workers/): a small program that runs on Cloudflare's network, close to every visitor |
 
 ```text
@@ -187,9 +227,14 @@ More detail: [Set up a primary zone](https://developers.cloudflare.com/dns/zone-
 
 ### If a website is already on it
 
-Your resume can share the domain with the site you have. Your Worker answers only on `/resume` and `/admin` (the admin page comes later in the course), and every other page still goes to your site.
+Your resume can share the domain with the site you have. Your Worker answers only on `/resume` and `/admin` (the admin page comes later in the course), and every other page still goes to your site. Your agent looks at your domain's DNS to see where your site lives, and puts your resume next to it:
 
-For that to work, your site's DNS record has to be **proxied** (an orange cloud in the dashboard), so its traffic passes through Cloudflare. Most hosts are fine with that. A few, like some website builders, ask for "DNS only". If yours does, your agent will tell you, and you can pick another home for your resume.
+| Your site is at | Your resume goes at |
+| --- | --- |
+| `janedoe.com` | `janedoe.com/resume` |
+| Only `www.janedoe.com` (plain `janedoe.com` shows nothing) | `www.janedoe.com/resume` |
+
+For this to work, visitors to your site have to pass through Cloudflare first. That's what lets Cloudflare send `/resume` to your Worker and everything else to your site, like a receptionist pointing people down the right hallway. In the dashboard, this setting is called **proxied**, and it shows as an orange cloud next to your site's DNS entry. Most hosts are fine with it. A few, like some website builders, ask for "DNS only" (a gray cloud). If yours does, your resume gets an address of its own instead, like `resume.janedoe.com`.
 
 ## Set up the project
 
@@ -275,9 +320,9 @@ npm run dev
 
 ## Put it on your domain
 
-How the Worker meets your domain depends on what's already there. Before changing anything, your agent checks that no other Worker already answers on your domain, since deploying would take it over without asking.
+How the Worker meets your domain depends on what's already there. Before changing anything, your agent checks that no other Worker already answers on your domain, including one left over from an earlier try at this exercise. Deploying could take that address over without asking.
 
-**Nothing on the domain yet, or no domain.** The Worker has the whole address to itself, so the home page should send visitors to your resume. Your agent adds that to `src/index.tsx`, just above `export default app;`:
+**Nothing on the domain yet, a separate address like `resume.janedoe.com`, or no domain.** The Worker has the whole address to itself, so the home page should send visitors to your resume. Your agent adds that to `src/index.tsx`, just above `export default app;`:
 
 ```tsx title="src/index.tsx"
 // The Worker has the whole domain, so the home page sends visitors to the resume.
@@ -311,7 +356,7 @@ export default defineConfig({
 });
 ```
 
-**A website already on it.** The home page stays your site's, so there's no redirect. The Worker gets two [routes](https://developers.cloudflare.com/workers/configuration/routing/routes/) instead of the whole domain: only `/resume` and `/admin`. Everything else still goes to your site:
+**A website already on it.** The home page stays your site's, so there's no redirect. The Worker gets two [routes](https://developers.cloudflare.com/workers/configuration/routing/routes/) instead of the whole domain: only `/resume` and `/admin`, on the address your site uses. Everything else still goes to your site. If your site is on `www`, the patterns start with `www.janedoe.com` instead:
 
 ```ts title="cloudflare.config.ts"
 import { defineConfig, triggers } from "cf/config";
@@ -367,7 +412,13 @@ Your agent checks first, and skips whatever is already done: Email Routing may a
 
 ## Record what you chose
 
-Your agent writes an `AGENTS.md` file at the root of the project. It records which domain the resume lives on, whether it shares the domain with another site, the email address, and the commands for developing and deploying. The next time any agent opens this project, it knows how it's set up without asking you again.
+Your agent writes an `AGENTS.md` file at the root of the project. It records:
+
+- Where the resume lives (the address and whether it shares the domain with another site), and the email address.
+- The commands for developing and deploying.
+- A list of everything on Cloudflare this course has created for you: so far the Worker, its custom domain or routes, and the email rule. Each later exercise adds to the list.
+
+The next time any agent opens this project, it knows how it's set up without asking you again. If you ever want to start over, that list is how your agent knows what to remove.
 
 ## Check it works
 

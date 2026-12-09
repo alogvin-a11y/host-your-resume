@@ -42,10 +42,12 @@ agent-instructions: |
   Then tell the student, in two or three sentences, how their answers shape
   the course, and that they can change any answer at any time by telling you.
 
-  Throughout this course, explain at a high level, in plain language, what
-  you're about to do and why, without getting overtechnical. You write and run
-  everything: never ask the student to type or paste code. This interview
-  isn't quizzed.
+  Throughout this course, teach rather than report. Before each change, say
+  in plain conversational sentences what you're about to set up, the idea
+  behind it the first time it comes up (with an everyday comparison), and
+  what this change does, then ask for the student's OK. Leave technical
+  terms out unless they ask. You write and run everything: never ask the
+  student to type or paste code. This interview isn't quizzed.
 ---
 
 # Interview

@@ -19,6 +19,17 @@ These notes are for agents and people editing the course, not for students.
   language and without getting overtechnical, what it's about to do and why. It follows
   Dev School's teaching guidance otherwise (for example, showing the key change before
   it ships). There is no depth question in the interview.
+- **Teach, don't report.** Every exercise's agent-instructions open with the same block:
+  before each change, the agent says what it's setting up, explains the idea the first
+  time with an everyday comparison ("DNS is the internet's address book"), says what this
+  change does in those plain words, then asks for an OK. No record types, IPs, file or
+  setting names unless the student asks. Copy the block from "Claim your domain" into
+  every new exercise, since a later exercise may run in a fresh session.
+- **Keep the resource list.** The student's project `AGENTS.md` lists everything the
+  course created on Cloudflare. Every exercise that creates something adds it there.
+  COURSE.md's "Starting over" and the final cleanup depend on it.
+- **`cf` only, no MCP dependency.** Checks the course relies on must work with the `cf`
+  CLI alone; the Cloudflare MCP server may not be connected.
 - **The student never types or copy-pastes code** unless it's truly necessary. The agent
   writes and runs everything. The few things only the student can do (buying a domain,
   clicking a verification email, signing in) are called out as theirs.
