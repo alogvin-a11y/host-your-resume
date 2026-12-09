@@ -22,9 +22,6 @@ These notes are for agents and people editing the course, not for students.
 - **The student never types or copy-pastes code** unless it's truly necessary. The agent
   writes and runs everything. The few things only the student can do (buying a domain,
   clicking a verification email, signing in) are called out as theirs.
-- **Testing account:** the author's personal Cloudflare account (not the individual
-  enterprise one), with `thesugarloaf.life` as the throwaway test domain and workers.dev
-  for the no-domain path.
 - **No links to other Dev School courses.** Agent setup stays as the prerequisite
   (that's where students install `cf`), but no exercise references or shortens for
   any other course.
