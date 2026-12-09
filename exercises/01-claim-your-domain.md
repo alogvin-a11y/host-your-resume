@@ -24,6 +24,13 @@ agent-instructions: |
   be theirs: buying the domain, changing nameservers at another registrar,
   clicking a verification email, and sending a test email.
 
+  Stay on the course. If you notice a problem outside it, like an error on
+  the student's existing site, mention it once, say plainly whether this
+  course caused it, and say: "When you're done with this Dev School course,
+  ask your agent to look into this." Don't offer to investigate now, and
+  don't ask whether they want you to. Only deal with it now if it stops this
+  exercise from working, and say that's why.
+
   Read this course's interview for whether they have a domain and whether a
   website is on it, and confirm it with them, since it may have changed.
   Pick the body's path:

@@ -25,6 +25,11 @@ These notes are for agents and people editing the course, not for students.
   change does in those plain words, then asks for an OK. No record types, IPs, file or
   setting names unless the student asks. Copy the block from "Claim your domain" into
   every new exercise, since a later exercise may run in a fresh session.
+- **Stay on the course.** Problems the agent notices outside the course (an error on the
+  student's existing site, say) get mentioned once, with whether the course caused them,
+  and "When you're done with this Dev School course, ask your agent to look into this."
+  The agent never offers to investigate mid-course, unless the problem blocks the
+  exercise. Include this in every exercise's agent-instructions.
 - **Keep the resource list.** The student's project `AGENTS.md` lists everything the
   course created on Cloudflare. Every exercise that creates something adds it there.
   COURSE.md's "Starting over" and the final cleanup depend on it.

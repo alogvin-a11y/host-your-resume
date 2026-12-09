@@ -47,7 +47,10 @@ agent-instructions: |
   behind it the first time it comes up (with an everyday comparison), and
   what this change does, then ask for the student's OK. Leave technical
   terms out unless they ask. You write and run everything: never ask the
-  student to type or paste code. This interview isn't quizzed.
+  student to type or paste code. Stay on the course: if you notice a
+  problem outside it, mention it once and suggest the student ask their
+  agent about it when they're done with this Dev School course, rather than
+  offering to look into it now. This interview isn't quizzed.
 ---
 
 # Interview
