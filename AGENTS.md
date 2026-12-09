@@ -1,0 +1,61 @@
+# Authoring notes: Host, Publish, and AI Enable your Resume
+
+This repo is a course in the [COURSE.md format](https://cfdev.school/course-spec.md),
+written for Cloudflare Dev School. It is not an app: the app is what students build.
+These notes are for agents and people editing the course, not for students.
+
+## Rules from the author
+
+- **Say "subdirectory", never "slug".** `domain.com/resume/acme` is the `acme`
+  subdirectory. This applies to the course text, agent-instructions, code comments,
+  column names (`subdirectory`, not `slug`), and conversations with the author.
+  (The COURSE.md spec calls exercise IDs "slugs"; when discussing those, say
+  "exercise ID".)
+- **Presentation, not content.** The course helps students present the resume they
+  already have. It never helps them write or rewrite their experience. The AI exercise
+  selects, orders, and rewords only the headline and summary, using facts already in
+  the resume, and the student approves every draft.
+- **One depth: understand how it works.** The agent explains at a high level, in plain
+  language and without getting overtechnical, what it's about to do and why. It follows
+  Dev School's teaching guidance otherwise (for example, showing the key change before
+  it ships). There is no depth question in the interview.
+- **The student never types or copy-pastes code** unless it's truly necessary. The agent
+  writes and runs everything. The few things only the student can do (buying a domain,
+  clicking a verification email, signing in) are called out as theirs.
+- **Testing account:** the author's personal Cloudflare account (not the individual
+  enterprise one), with `thesugarloaf.life` as the throwaway test domain and workers.dev
+  for the no-domain path.
+- **No links to other Dev School courses.** Agent setup stays as the prerequisite
+  (that's where students install `cf`), but no exercise references or shortens for
+  any other course.
+- **Email Routing only.** Sending email is out of scope.
+- **Subdirectories are the company name by default** (`/resume/acme`), not random.
+  Privacy comes from `noindex` and the admin page's on/off toggle.
+- **Privacy guidance in "Publish your resume":** no full street address; use a dedicated
+  phone number and email for applications. Suggest Burner (burnerapp.com) for a phone
+  number, or Cloaked (cloaked.com) for phone and email, always with a note that these
+  are suggestions, not endorsements.
+- **Domain purchases are the student's to make.** The agent suggests names and checks
+  availability and price, but never runs the purchase.
+
+## Shape of the student's app
+
+One Worker (Hono with JSX, scaffolded with `cf init`), stable across exercises:
+
+| Path | Added in | What it is |
+| --- | --- | --- |
+| `/resume` | publish-your-resume | The base resume, rendered from `resume.json` |
+| `/resume/<company>` | tailor-it-per-company | A tailored version, stored in D1 |
+| `/admin` | build-your-admin-page | Behind Cloudflare Access: versions, on/off toggle, editing |
+| `/resume/<company>.pdf` | export-a-pdf | Rendered by Browser Run, cached in R2 |
+| `/admin/applications` | track-your-applications | Tracker, saved job descriptions, view counts |
+| `/admin/.../draft` | ai-enable-your-resume | Workers AI draft for review |
+
+## Before changing an exercise
+
+- Check Cloudflare facts against https://developers.cloudflare.com/ and `cf cli search`.
+- Test behavior on a real account with throwaway resources, and typecheck the code as it
+  stands after each exercise.
+- Run `npx @agentschools/course-spec@latest lint` in this directory.
+- Don't use the spec's interactive component tags (`course-quiz` and friends): Dev School's
+  accepted version of the spec doesn't include them.
