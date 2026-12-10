@@ -154,7 +154,11 @@ Your agent writes what it found into `src/resume.json`, word for word. Here's th
 		"summary": "Product designer with eight years of experience turning messy workflows into tools people enjoy using.",
 		"location": { "city": "Denver", "region": "CO" },
 		"profiles": [
-			{ "network": "LinkedIn", "username": "janedoe", "url": "https://www.linkedin.com/in/janedoe" },
+			{
+				"network": "LinkedIn",
+				"username": "janedoe",
+				"url": "https://www.linkedin.com/in/janedoe"
+			},
 			{ "network": "GitHub", "username": "janedoe", "url": "https://github.com/janedoe" }
 		]
 	},
@@ -165,8 +169,8 @@ Your agent writes what it found into `src/resume.json`, word for word. Here's th
 			"startDate": "2021-03",
 			"summary": "Lead designer for the reporting product.",
 			"highlights": [
-				"Redesigned the report builder, cutting time to first report from 20 minutes to 4.",
-				"Built the design system used by six product teams."
+				"Redesigned the report builder, cutting a new user's time to first report from 20 minutes to 4.",
+				"Built the design system used by six product teams & two partner agencies."
 			]
 		},
 		{
@@ -292,22 +296,58 @@ export const themes = {
 		label: "Classic",
 		bodyFont: "Georgia, 'Times New Roman', serif",
 		headingFont: "Georgia, 'Times New Roman', serif",
-		light: { background: "#ffffff", text: "#1f2328", muted: "#57606a", accent: "#1f4e79", rule: "#d0d7de" },
-		dark: { background: "#14171a", text: "#e6edf3", muted: "#9da7b3", accent: "#7fb2e5", rule: "#30363d" },
+		light: {
+			background: "#ffffff",
+			text: "#1f2328",
+			muted: "#57606a",
+			accent: "#1f4e79",
+			rule: "#d0d7de",
+		},
+		dark: {
+			background: "#14171a",
+			text: "#e6edf3",
+			muted: "#9da7b3",
+			accent: "#7fb2e5",
+			rule: "#30363d",
+		},
 	},
 	modern: {
 		label: "Modern",
 		bodyFont: "system-ui, -apple-system, 'Segoe UI', sans-serif",
 		headingFont: "system-ui, -apple-system, 'Segoe UI', sans-serif",
-		light: { background: "#fbfbfd", text: "#111827", muted: "#6b7280", accent: "#f6821f", rule: "#e5e7eb" },
-		dark: { background: "#0b0f17", text: "#f3f4f6", muted: "#9ca3af", accent: "#fbad41", rule: "#1f2937" },
+		light: {
+			background: "#fbfbfd",
+			text: "#111827",
+			muted: "#6b7280",
+			accent: "#f6821f",
+			rule: "#e5e7eb",
+		},
+		dark: {
+			background: "#0b0f17",
+			text: "#f3f4f6",
+			muted: "#9ca3af",
+			accent: "#fbad41",
+			rule: "#1f2937",
+		},
 	},
 	minimal: {
 		label: "Minimal",
 		bodyFont: "'Helvetica Neue', Arial, sans-serif",
 		headingFont: "'Helvetica Neue', Arial, sans-serif",
-		light: { background: "#ffffff", text: "#000000", muted: "#555555", accent: "#000000", rule: "#e0e0e0" },
-		dark: { background: "#000000", text: "#ffffff", muted: "#aaaaaa", accent: "#ffffff", rule: "#333333" },
+		light: {
+			background: "#ffffff",
+			text: "#000000",
+			muted: "#555555",
+			accent: "#000000",
+			rule: "#e0e0e0",
+		},
+		dark: {
+			background: "#000000",
+			text: "#ffffff",
+			muted: "#aaaaaa",
+			accent: "#ffffff",
+			rule: "#333333",
+		},
 	},
 } satisfies Record<string, Theme>;
 
@@ -427,7 +467,9 @@ export function ResumePage({ resume, theme }: { resume: Resume; theme: ThemeName
 			<body>
 				{site.colorMode === "switch" && (
 					<div class="toolbar no-print">
-						<button id="mode-switch" type="button">Light / dark</button>
+						<button id="mode-switch" type="button">
+							Light / dark
+						</button>
 					</div>
 				)}
 				<main>
@@ -521,7 +563,8 @@ export function ResumePage({ resume, theme }: { resume: Resume; theme: ThemeName
 								<article class="entry">
 									<header>
 										<h3>
-											{[e.studyType, e.area].filter(Boolean).join(", ")} <span class="org">· {e.institution}</span>
+											{[e.studyType, e.area].filter(Boolean).join(", ")}{" "}
+											<span class="org">· {e.institution}</span>
 										</h3>
 										<span class="when">{dateRange(e.startDate, e.endDate)}</span>
 									</header>
@@ -559,7 +602,9 @@ export function ResumePage({ resume, theme }: { resume: Resume; theme: ThemeName
 						</section>
 					) : null}
 				</main>
-				{site.colorMode === "switch" && <script dangerouslySetInnerHTML={{ __html: modeSwitchScript }} />}
+				{site.colorMode === "switch" && (
+					<script dangerouslySetInnerHTML={{ __html: modeSwitchScript }} />
+				)}
 			</body>
 		</html>
 	);
@@ -603,17 +648,34 @@ This keeps your page out of search results. It doesn't make it private: anyone w
 
 ## Test it
 
-The tests check that the page shows your name, tells search engines to stay away, and keeps a street address and postal code out of `resume.json`. If you share the domain with another site, your agent leaves out the last test:
+The tests check that the page shows your name, tells search engines to stay away, and keeps a street address and postal code out of `resume.json`. If you share the domain with another site, your agent leaves out the last test.
+
+The page turns a few characters into codes so browsers show them as text: an `&` in your resume is `&amp;` in the page's HTML, and an apostrophe is `&#39;`. A small helper makes the tests compare the same way:
+
+```ts title="test/html.ts"
+// The page escapes a few characters in your text so browsers show them as
+// text: "R&D" is "R&amp;D" in the HTML, and "Jane's" is "Jane&#39;s".
+// Tests compare against the page's HTML, so they escape the same way.
+export function escapeHtml(text: string): string {
+	return text
+		.replaceAll("&", "&amp;")
+		.replaceAll("<", "&lt;")
+		.replaceAll(">", "&gt;")
+		.replaceAll('"', "&quot;")
+		.replaceAll("'", "&#39;");
+}
+```
 
 ```ts title="test/index.test.ts"
 import { exports } from "cloudflare:workers";
 import { expect, it } from "vite-plus/test";
 import { resume } from "../src/resume.ts";
+import { escapeHtml } from "./html.ts";
 
 it("shows the resume at /resume", async () => {
 	const response = await exports.default.fetch("https://example.com/resume");
 	expect(response.status).toBe(200);
-	expect(await response.text()).toContain(resume.basics.name);
+	expect(await response.text()).toContain(escapeHtml(resume.basics.name));
 });
 
 it("asks search engines not to list it", async () => {
@@ -641,9 +703,12 @@ it("sends the home page to /resume", async () => {
 ```
 
 ```sh
+npm run format
 npm run typecheck
 npm test
 ```
+
+`npm run format` tidies the spacing and line breaks in every file the same way, so the project's full check (`npm run check`) passes too.
 
 ## Publish it
 

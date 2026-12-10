@@ -58,8 +58,22 @@ agent-instructions: |
   the SQL. Build the `highlights` JSON yourself from their picks, using
   `jobKey` ("<company> / <position>") and the exact highlight text.
 
+  Highlights: to keep a job's highlights exactly as they are in
+  `resume.json` (the student picks "all of them" in the original order),
+  leave that job out of the `highlights` JSON entirely; don't list every
+  bullet. To hide all of a job's highlights, store an empty list for it.
+  If "Publish your resume" added fields to `resume.json` that aren't in
+  the body's example (bullets grouped under subheadings, say), extend
+  `Resume` and `tailor` so a version can pick from those too, and add a
+  test for it, rather than squeezing the resume into the example's shape.
+
+  `cf d1 migrations apply` asks "continue?" and, with no person at the
+  keyboard (stdin closed), answers yes by itself. That's expected; don't
+  stop to ask about it.
+
   Local development: after the first deploy, add the database `id` to the
-  binding and apply the migration locally with
+  binding, deploy again so the live configuration matches the file, and
+  apply the migration locally with
   `cf d1 migrations apply <database id> --local --persist-to .cloudflare/state < /dev/null`.
   `cf d1 query` has no local version. To add a row to the local database,
   start `npm run dev` and POST to its local explorer at
@@ -133,7 +147,7 @@ env: {
 },
 ```
 
-The first deploy creates the database for you, named after your Worker (`resume-db`). After that, your agent adds its ID to the binding, so local development knows which database it is:
+The first deploy creates the database for you, named after your Worker (`resume-db`). After that, your agent adds its ID to the binding, so local development knows which database it is, and deploys again so the live Worker's settings match the file:
 
 ```ts title="cloudflare.config.ts"
 import { bindings, defineConfig } from "cf/config";
@@ -387,6 +401,7 @@ import { env, exports } from "cloudflare:workers";
 import { beforeEach, expect, it } from "vite-plus/test";
 import { resume } from "../src/resume.ts";
 import { jobKey, toSubdirectory } from "../src/versions.ts";
+import { escapeHtml } from "./html.ts";
 
 const firstJob = resume.work![0]!;
 
@@ -398,7 +413,9 @@ beforeEach(async () => {
 			"acme",
 			"Acme",
 			"Designer for data-heavy products",
-			JSON.stringify({ [jobKey(firstJob)]: [firstJob.highlights![1], "Invented: led a team of 200."] }),
+			JSON.stringify({
+				[jobKey(firstJob)]: [firstJob.highlights![1], "Invented: led a team of 200."],
+			}),
 		)
 		.run();
 });
@@ -408,13 +425,13 @@ it("shows a company's version with its headline", async () => {
 	expect(response.status).toBe(200);
 	const html = await response.text();
 	expect(html).toContain("Designer for data-heavy products");
-	expect(html).toContain(resume.basics.name);
+	expect(html).toContain(escapeHtml(resume.basics.name));
 });
 
 it("only shows highlights that are in resume.json", async () => {
 	const html = await (await exports.default.fetch("https://example.com/resume/acme")).text();
-	expect(html).toContain(firstJob.highlights![1]);
-	expect(html).not.toContain(firstJob.highlights![0]);
+	expect(html).toContain(escapeHtml(firstJob.highlights![1]));
+	expect(html).not.toContain(escapeHtml(firstJob.highlights![0]));
 	expect(html).not.toContain("Invented");
 });
 
@@ -432,7 +449,7 @@ it("returns 404 for a version that's switched off", async () => {
 
 it("leaves /resume as it is", async () => {
 	const html = await (await exports.default.fetch("https://example.com/resume")).text();
-	expect(html).toContain(firstJob.highlights![0]);
+	expect(html).toContain(escapeHtml(firstJob.highlights![0]));
 	expect(html).not.toContain("Designer for data-heavy products");
 });
 
@@ -443,6 +460,7 @@ it("turns a company name into a subdirectory", () => {
 ```
 
 ```sh
+npm run format
 npm run typecheck
 npm test
 ```
@@ -470,7 +488,7 @@ You choose the company, its subdirectory, the headline, and which highlights to 
 cf d1 query <your database id> \
   --sql "INSERT INTO versions (subdirectory, company, headline, highlights) VALUES (?, ?, ?, ?)" \
   --params acme "Acme" "Designer for data-heavy products" \
-  '{"Acme Analytics / Senior Product Designer":["Built the design system used by six product teams.","Redesigned the report builder, cutting time to first report from 20 minutes to 4."]}'
+  '{"Acme Analytics / Senior Product Designer":["Built the design system used by six product teams & two partner agencies.","Redesigned the report builder, cutting a new user's time to first report from 20 minutes to 4."]}'
 ```
 
 For now your agent adds versions for you. In the next exercise you'll get an admin page to do it yourself.

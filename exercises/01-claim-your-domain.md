@@ -320,10 +320,13 @@ it("serves the resume placeholder", async () => {
 Then it runs the checks and starts the project on your computer, so you can open `http://localhost:5173/resume` (or whatever address `npm run dev` prints):
 
 ```sh
+npm run format
 npm run typecheck
 npm test
 npm run dev
 ```
+
+`npm run format` tidies the spacing and line breaks in every file the same way, including the ones `cf init` and `npm install` just wrote, so the project's full check (`npm run check`) passes.
 
 ## Put it on your domain
 
