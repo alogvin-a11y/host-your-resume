@@ -239,7 +239,8 @@ export function toSubdirectory(company: string): string {
 		.normalize("NFKD")
 		.replace(/[^a-z0-9]+/g, "-")
 		.replace(/^-+|-+$/g, "")
-		.slice(0, 64);
+		.slice(0, 64)
+		.replace(/-+$/, "");
 }
 
 // A live version, or null if there isn't one at that subdirectory.
@@ -254,7 +255,8 @@ export function jobKey(job: { name: string; position: string }): string {
 	return `${job.name} / ${job.position}`;
 }
 
-function parseJson<T>(text: string | null): T | undefined {
+// Reads a JSON column, or gives undefined if it's empty or broken.
+export function parseJson<T>(text: string | null): T | undefined {
 	if (!text) return undefined;
 	try {
 		return JSON.parse(text) as T;
@@ -400,7 +402,7 @@ declare namespace Cloudflare {
 import { env, exports } from "cloudflare:workers";
 import { beforeEach, expect, it } from "vite-plus/test";
 import { resume } from "../src/resume.ts";
-import { jobKey, toSubdirectory } from "../src/versions.ts";
+import { jobKey, SUBDIRECTORY, toSubdirectory } from "../src/versions.ts";
 import { escapeHtml } from "./html.ts";
 
 const firstJob = resume.work![0]!;
@@ -456,6 +458,7 @@ it("leaves /resume as it is", async () => {
 it("turns a company name into a subdirectory", () => {
 	expect(toSubdirectory("Acme Analytics, Inc.")).toBe("acme-analytics-inc");
 	expect(toSubdirectory("Café Olé")).toBe("cafe-ole");
+	expect(toSubdirectory(`${"a".repeat(63)} b`)).toMatch(SUBDIRECTORY);
 });
 ```
 

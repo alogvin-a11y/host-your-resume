@@ -1,7 +1,7 @@
 ---
 name: host-your-resume
 description: "Put the resume you already have on your own domain, publish a tailored version for each company you apply to, track every application, and use AI to tailor each version to the job. For beginners who build with AI coding tools."
-compatibility: "Requires the Agent setup course (the cf CLI, logged in) and a Cloudflare account. The Workers Free plan works. A domain is recommended and costs money; you buy it yourself. You can follow along on a free workers.dev address instead."
+compatibility: "Requires the Agent setup course (the cf CLI, logged in) and a Cloudflare account. The Workers Free plan works. The admin page uses Cloudflare Zero Trust's Free plan, which asks for payment details but costs nothing. A domain is recommended and costs money; you buy it yourself. You can follow along on a free workers.dev address instead."
 metadata:
   author: Alex Logvin
   url: https://github.com/alogvin-a11y/host-your-resume
