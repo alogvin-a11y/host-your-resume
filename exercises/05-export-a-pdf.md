@@ -45,7 +45,7 @@ agent-instructions: |
 
   Choices that are the student's, asked one at a time and waited for:
   - The paper size: Letter or A4. Suggest one from the location in
-    `resume.json` (Letter for the US and Canada, A4 almost everywhere
+    the master template (Letter for the US and Canada, A4 almost everywhere
     else), and set `PAPER` in `src/pdf.ts`.
   - Whether each page shows a "PDF" link at the top. Default yes. If they
     say no, remove the `{pdf && <a href={pdf}>PDF</a>}` line from
@@ -101,7 +101,8 @@ agent-instructions: |
   taken back once it's sent.)
 
   Try-it before the check: the student opens `/resume.pdf` and their
-  company's PDF, checks how they look, and opens one from their phone.
+  company's PDF (the PDF buttons on the admin page open them too), checks
+  how they look, and opens one from their phone.
 
   Completion waits on "Check it works". Confirm the deployed version is the
   one serving (`cf workers deployments list --worker <name> --per-page 1`
@@ -109,7 +110,9 @@ agent-instructions: |
   `/resume.pdf` and `/resume/<subdirectory>.pdf` each return 200 with
   `Content-Type: application/pdf`, a body that starts with `%PDF`, and
   `X-Robots-Tag: noindex, nofollow`. Fetching the same PDF again returns
-  the same bytes. `/resume/nobody.pdf` returns 404.
+  the same bytes. `/resume/nobody.pdf` returns 404. If the student has
+  switched their main resume off, `/resume.pdf` returns 404 too; that's
+  expected, so check a company's PDF instead and say why.
   `cf r2 objects list --bucket-name <bucket>` shows one PDF for each page
   you fetched. Don't take the student's word for it, except for how the
   PDF looks, which only they can judge.
@@ -285,44 +288,54 @@ Two small changes to `src/themes.ts` tidy up the printed page, in your browser's
 `src/ResumePage.tsx` gets a `pdf` address and shows a "PDF" link at the top of the page, next to the light/dark switch if you have one. It's in the toolbar, which doesn't print, so it never shows in the PDF itself. If you'd rather not have the link, your agent leaves it out; the PDF addresses still work.
 
 ```tsx
-// `pdf` is the address of this page's PDF, for the link at the top.
+// `order` is which sections to show, and in what order. `pdf` is the
+// address of this page's PDF, for the link at the top.
 export function ResumePage({
 	resume,
 	theme,
+	order = SECTIONS,
 	pdf,
 }: {
 	resume: Resume;
 	theme: ThemeName;
+	order?: readonly Section[];
 	pdf?: string;
 }) {
 ```
 
 ```tsx
-				{(pdf || site.colorMode === "switch") && (
-					<div class="toolbar no-print">
-						{pdf && <a href={pdf}>PDF</a>}
-						{site.colorMode === "switch" && (
-							<button id="mode-switch" type="button">
-								Light / dark
-							</button>
-						)}
-					</div>
-				)}
+					{(pdf || site.colorMode === "switch") && (
+						<div class="toolbar no-print">
+							{pdf && <a href={pdf}>PDF</a>}
+							{site.colorMode === "switch" && (
+								<button id="mode-switch" type="button">
+									Light / dark
+								</button>
+							)}
+						</div>
+					)}
+```
+
+On the admin page, each version gets a PDF button next to Open:
+
+```tsx
+							<a class="btn ghost" href={`${pathOf(v)}.pdf`} target="_blank">
+								PDF
+							</a>
 ```
 
 ## Serve the PDFs
 
-`src/index.tsx` builds each page's HTML once, with `page`, and uses it for both the web page and its PDF. That's what keeps them the same. A company's PDF only exists while its version is on, the same as its page. If Browser Run can't print, visitors get a short "try again in a few minutes" instead of a broken file. Everything else stays the same (if your resume shares the domain with a site, there's still no home page line):
+`src/index.tsx` builds each page's HTML once, with `pageOf`, and uses it for both the web page and its PDF. That's what keeps them the same. A PDF only exists while its version is on, the same as its page, and that includes your main resume's. If Browser Run can't print, visitors get a short "try again in a few minutes" instead of a broken file. Everything else stays the same (if your resume shares the domain with a site, there's still no home page line):
 
 ```tsx title="src/index.tsx"
 import { type Context, Hono } from "hono";
 import { admin } from "./admin.tsx";
 import { NotFoundPage } from "./NotFoundPage.tsx";
 import { pdfHeaders, pdfOf } from "./pdf.ts";
-import { type Resume, resume } from "./resume.ts";
 import { ResumePage } from "./ResumePage.tsx";
-import { isThemeName, site, type ThemeName } from "./themes.ts";
-import { findLiveVersion, SUBDIRECTORY, tailor } from "./versions.ts";
+import { isThemeName } from "./themes.ts";
+import { findLiveVersion, getMaster, MAIN, SUBDIRECTORY, tailor } from "./versions.ts";
 
 const app = new Hono();
 
@@ -332,17 +345,38 @@ app.use("*", async (c, next) => {
 	c.header("X-Robots-Tag", "noindex, nofollow");
 });
 
-// A resume page as HTML. The web page and its PDF are made from the same
-// HTML, so they always match.
-async function page(r: Resume, theme: ThemeName, pdf: string): Promise<string> {
-	return (await ResumePage({ resume: r, theme, pdf })).toString();
+// A live version's page as HTML, or null if it's switched off or doesn't
+// exist. The web page and its PDF are made from the same HTML, so they always
+// match.
+async function pageOf(subdirectory: string, theme?: string) {
+	const version = await findLiveVersion(subdirectory);
+	const master = version && (await getMaster());
+	if (!version || !master) return null;
+
+	const tailored = tailor(master, version);
+	const html = await ResumePage({
+		resume: tailored.resume,
+		order: tailored.order,
+		theme: isThemeName(theme) ? theme : tailored.theme,
+		pdf: subdirectory === MAIN ? "/resume.pdf" : `/resume/${subdirectory}.pdf`,
+	});
+	return { html: html.toString(), name: master.basics.name };
 }
 
-// Sends the PDF of a page, printing it first if it changed since last time.
-async function sendPdf(c: Context, folder: string, html: string) {
+// Shows a live version, or "Not found".
+async function show(c: Context, subdirectory: string, theme?: string) {
+	const page = await pageOf(subdirectory, theme);
+	return page ? c.html(page.html) : c.html(<NotFoundPage />, 404);
+}
+
+// Sends a live version's PDF, printing it first if the page changed since last time.
+async function sendPdf(c: Context, subdirectory: string) {
+	const page = await pageOf(subdirectory);
+	if (!page) return c.html(<NotFoundPage />, 404);
+	const folder = subdirectory === MAIN ? "resume" : `resume/${subdirectory}`;
 	try {
-		const pdf = await pdfOf(folder, html, (p) => c.executionCtx.waitUntil(p));
-		return c.body(pdf, 200, pdfHeaders(resume.basics.name));
+		const pdf = await pdfOf(folder, page.html, (p) => c.executionCtx.waitUntil(p));
+		return c.body(pdf, 200, pdfHeaders(page.name));
 	} catch (error) {
 		console.error("Couldn't make the PDF:", error);
 		return c.text("The PDF can't be made right now. Try again in a few minutes.", 503, {
@@ -351,46 +385,35 @@ async function sendPdf(c: Context, folder: string, html: string) {
 	}
 }
 
-// Your resume. Add ?theme=modern (or another theme's name) to preview a look.
-app.get("/resume", async (c) => {
-	const requested = c.req.query("theme");
-	const theme = isThemeName(requested) ? requested : site.defaultTheme;
-	return c.html(await page(resume, theme, "/resume.pdf"));
-});
+// Your main resume. Add ?theme=modern (or another theme's name) to preview a look.
+app.get("/resume", (c) => show(c, MAIN, c.req.query("theme")));
 
-// Your resume as a PDF, in the site's default theme.
-app.get("/resume.pdf", async (c) =>
-	sendPdf(c, "resume", await page(resume, site.defaultTheme, "/resume.pdf")),
-);
+// Your main resume as a PDF.
+app.get("/resume.pdf", (c) => sendPdf(c, MAIN));
 
-// A company's version as a PDF, like /resume/acme.pdf. Only while it's on.
-app.get("/resume/:file{.+\\.pdf}", async (c) => {
+// A company's version as a PDF, like /resume/acme.pdf.
+app.get("/resume/:file{.+\\.pdf}", (c) => {
 	const subdirectory = c.req.param("file").slice(0, -".pdf".length);
-	const version = SUBDIRECTORY.test(subdirectory) ? await findLiveVersion(subdirectory) : null;
-	if (!version) return c.html(<NotFoundPage />, 404);
-
-	const tailored = tailor(resume, version);
-	const pdf = `/resume/${subdirectory}.pdf`;
-	return sendPdf(c, `resume/${subdirectory}`, await page(tailored.resume, tailored.theme, pdf));
+	if (!SUBDIRECTORY.test(subdirectory)) return c.html(<NotFoundPage />, 404);
+	return sendPdf(c, subdirectory);
 });
 
 // A company's version, like /resume/acme.
-app.get("/resume/:subdirectory", async (c) => {
+app.get("/resume/:subdirectory", (c) => {
 	const subdirectory = c.req.param("subdirectory");
-	const version = SUBDIRECTORY.test(subdirectory) ? await findLiveVersion(subdirectory) : null;
-	if (!version) return c.html(<NotFoundPage />, 404);
-
-	const tailored = tailor(resume, version);
-	const pdf = `/resume/${subdirectory}.pdf`;
-	return c.html(await page(tailored.resume, tailored.theme, pdf));
+	if (!SUBDIRECTORY.test(subdirectory)) return c.html(<NotFoundPage />, 404);
+	return show(c, subdirectory);
 });
 
 // Your admin page. Cloudflare Access asks for sign-in before a request gets
 // here, and admin.tsx checks that it did.
 app.route("/admin", admin);
 
-// The Worker has the whole domain, so the home page sends visitors to the resume.
-app.get("/", (c) => c.redirect("/resume"));
+// The Worker has the whole domain, so the home page sends visitors to your
+// main resume, or says "Not found" while it's switched off.
+app.get("/", async (c) =>
+	(await findLiveVersion(MAIN)) ? c.redirect("/resume") : c.html(<NotFoundPage />, 404),
+);
 
 export default app;
 ```
@@ -421,9 +444,8 @@ beforeEach(async () => {
 
 	const { objects } = await env.PDFS.list();
 	if (objects.length) await env.PDFS.delete(objects.map((o) => o.key));
-	await env.DB.prepare("DELETE FROM versions").run();
 	await env.DB.prepare(
-		"INSERT INTO versions (subdirectory, company, headline) VALUES ('acme', 'Acme', 'Designer for data-heavy products')",
+		"INSERT INTO versions (subdirectory, company, headline, layout) VALUES ('acme', 'Acme', 'Designer for data-heavy products', '[]')",
 	).run();
 });
 
@@ -479,8 +501,13 @@ it("prints a company's version, and prints it again when it changes", async () =
 
 it("has no PDF for a version that's off or doesn't exist", async () => {
 	expect((await get("/resume/acme.pdf")).status).toBe(200);
-	await env.DB.prepare("UPDATE versions SET live = 0 WHERE subdirectory = 'acme'").run();
-	for (const path of ["/resume/acme.pdf", "/resume/nobody.pdf", "/resume/..%2Facme.pdf"]) {
+	await env.DB.prepare("UPDATE versions SET live = 0").run();
+	for (const path of [
+		"/resume/acme.pdf",
+		"/resume.pdf",
+		"/resume/nobody.pdf",
+		"/resume/..%2Facme.pdf",
+	]) {
 		expect((await get(path)).status, path).toBe(404);
 	}
 	// Only the one PDF printed while it was on.
@@ -526,10 +553,10 @@ Your agent adds the R2 bucket to the list of Cloudflare resources in your projec
 
 - Open `yourdomain/resume.pdf`, and your company's PDF at `yourdomain/resume/<company>.pdf`. Check how they look.
 - Open one on your phone.
-- In the admin page, change a highlight on your company's version, then download its PDF again.
+- In the admin page, change your company's version (hide a highlight, or move one up), save it, then download its PDF again.
 
 ## Check it works
 
 - `yourdomain/resume.pdf` and `yourdomain/resume/<company>.pdf` download as PDFs named after you, and they match their pages.
 - Downloading the same PDF twice gives the same file. After you change the version, you get a new one.
-- A company with no version, or one that's switched off, has no PDF: "Not found".
+- A company with no version, or a version that's switched off (your main resume included), has no PDF: "Not found".
