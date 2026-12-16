@@ -29,7 +29,8 @@ You can start over at any point, for example to put your resume on a different d
 
 1. Shows you the list of what this course has created on your Cloudflare account. It keeps that list in your project's `AGENTS.md` as you go.
 2. Asks which of those to remove. Your domain itself is never deleted, since you paid for it, and nothing you set up outside this course is touched.
-3. Removes what you approve. Removing the Worker also takes your resume off every address it was on, so an old address doesn't keep showing an old page.
-4. Keeps your project folder unless you say otherwise, renamed so it's out of the way, so the resume you brought in isn't lost.
+3. Before removing your database, offers to save a copy of your master template and your application tracker in your project folder.
+4. Removes what you approve. Removing the Worker also takes your resume off every address it was on, so an old address doesn't keep showing an old page.
+5. Keeps your project folder unless you say otherwise, renamed so it's out of the way, so the resume you brought in isn't lost.
 
 Then you begin again at "Claim your domain". Exercises you've already completed stay completed. Ask your agent to redo one and it goes through it again.

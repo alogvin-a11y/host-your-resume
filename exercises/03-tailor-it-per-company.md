@@ -1,5 +1,5 @@
 ---
-description: "Publish a version of your resume for one company in its own subdirectory, like yourdomain/resume/acme, stored in a database."
+description: "Move your resume into a database as a master template, and publish a version of it for one company at its own subdirectory, like yourdomain/resume/acme."
 agent-instructions: |
   Teach, don't just report. The student builds with AI tools but may never
   have touched DNS, domains, or servers. Before each change, talk them
@@ -9,8 +9,8 @@ agent-instructions: |
      give your resume a version for Acme."
   2. The idea behind it, the first time it comes up, in a sentence or two
      with an everyday comparison. "A database is like a spreadsheet
-     that lives right next to your Worker. Each row is one company's
-     version, and the page reads that row when someone visits."
+     that lives right next to your Worker. Your whole resume goes in one
+     row, and each version is a row that says which parts of it to show."
   3. What this specific change does, in those same plain words. "This adds Acme's
      row: your new headline, and the three highlights you picked, in your
      order."
@@ -20,10 +20,10 @@ agent-instructions: |
   what you say unless the student asks. Offer them instead ("want the
   technical details?"). Don't send a change list like "Added a D1
   binding, created migration 0001, applied it remotely". Say "Your
-  resume now has a small database for company versions, and it's ready
-  for its first one." You write and run everything. The student only does what has to
-  be theirs: picking the company, its address, the headline, and which
-  highlights to feature.
+  resume now lives in a small database, and it's ready for its first
+  company version." You write and run everything. The student only does
+  what has to be theirs: picking the company, its address, the headline,
+  and what to feature.
 
   Stay on the course. If you notice a problem outside it, like an error on
   the student's existing site, mention it once, say plainly whether this
@@ -37,6 +37,12 @@ agent-instructions: |
   shared site already cover `/resume/<company>`, so nothing changes there.
   Always say "subdirectory" for the part after `/resume/`, never "slug".
 
+  Two new ideas, each explained once, in plain words: the master template
+  (the whole resume, kept in the database, never shown as it is) and a
+  version (a list of what to show from it, in order). The main resume at
+  `/resume` is a version too: the one that shows everything. Never show
+  the student IDs; talk about "your second Acme highlight", not `3f9a1c2e`.
+
   Choices that are the student's, asked one at a time and waited for:
   - The first company. Suggest one they're actually applying to.
   - Its subdirectory. Default to the company name made into an address
@@ -46,26 +52,44 @@ agent-instructions: |
     one. This and the summary are the only text a version can replace:
     don't write it for them, but you can offer two or three short options
     built only from words and facts already in their resume.
-  - Which highlights to feature for each job, and in what order, from the
-    ones already in `resume.json`. Show them the list to pick from.
+  - What to show, and in what order: which sections, which jobs (and
+    other entries), and which highlights of each job. Show them the list
+    from their resume to pick from. Default to everything, in the
+    resume's order, and ask what to leave out or move up.
   - The theme, if they kept more than one in "Publish your resume".
 
   The order of things matters. Deploy first (it creates the database),
-  then apply the migration right away: until it's applied,
-  `/resume/<company>` returns a 500 because the table doesn't exist yet.
+  then apply the migration, then import the master template right away
+  with `cf d1 query <database id> --batch "$(node scripts/import-resume.ts)"`.
+  Until the migration is applied, `/resume` returns a 500 (no tables yet),
+  and until the import is done it shows "Not found" (the main resume is a
+  row the import adds), so don't stop between these steps. Fetch
+  `/resume` afterwards and confirm it looks exactly as before. Importing
+  twice fails on purpose: the master template is already there.
+
   Then add the version with `cf d1 query <database id> --sql "INSERT ..."
   --params ...`, always with `?` placeholders, never by pasting values into
-  the SQL. Build the `highlights` JSON yourself from their picks, using
-  `jobKey` ("<company> / <position>") and the exact highlight text.
+  the SQL. Build its `layout` JSON yourself from their picks, using the IDs
+  in the master template (read it with `cf d1 query <database id> --sql
+  "SELECT resume FROM master"`): one entry per section to show, in order,
+  each listing its entries by `id` in order, and for jobs and projects the
+  `bullets` to show by ID, in order. Anything left out is hidden. Set
+  `known` to every ID in the master template, as a JSON list.
 
-  Highlights: to keep a job's highlights exactly as they are in
-  `resume.json` (the student picks "all of them" in the original order),
-  leave that job out of the `highlights` JSON entirely; don't list every
-  bullet. To hide all of a job's highlights, store an empty list for it.
   If "Publish your resume" added fields to `resume.json` that aren't in
   the body's example (bullets grouped under subheadings, say), extend
-  `Resume` and `tailor` so a version can pick from those too, and add a
-  test for it, rather than squeezing the resume into the example's shape.
+  `Resume`, `Master`, `fromResume`, and `build` so a version can pick
+  from those too, and add a test for it, rather than squeezing the resume
+  into the example's shape. Do it before the import.
+
+  From now on the resume lives in the database. Add to the project's
+  `AGENTS.md` that `src/resume.json` was only the starting point (and the
+  tests' sample resume): editing it changes nothing on the site. Until the
+  admin page in the next exercise, if the student wants to change their
+  resume's wording, they give you the exact words and you put them in the
+  master template (read it, change only those words, write it back with
+  `UPDATE master SET resume = ?, updated_at = datetime('now') WHERE id = 1`),
+  keeping every ID as it is. Never reword anything yourself.
 
   `cf d1 migrations apply` asks "continue?" and, with no person at the
   keyboard (stdin closed), answers yes by itself. That's expected; don't
@@ -75,14 +99,20 @@ agent-instructions: |
   binding, deploy again so the live configuration matches the file, and
   apply the migration locally with
   `cf d1 migrations apply <database id> --local --persist-to .cloudflare/state < /dev/null`.
-  `cf d1 query` has no local version. To add a row to the local database,
-  start `npm run dev` and POST to its local explorer at
-  `http://localhost:5173/cdn-cgi/local/explorer/api/d1/database/<database id>/raw`
-  with `{"sql": "...", "params": [...]}`. Add these commands to the
-  project's `AGENTS.md`.
+  `cf d1 query` has no local version. To import into the local database,
+  start `npm run dev` and POST `{"batch": <the script's output>}` to its
+  local explorer at
+  `http://localhost:5173/cdn-cgi/local/explorer/api/d1/database/<database id>/raw`.
+  The same endpoint takes `{"sql": "...", "params": [...]}` for one
+  statement. Add these commands to the project's `AGENTS.md`.
 
   Add the D1 database (its name and ID) to the project's `AGENTS.md` list
   of Cloudflare resources.
+  Note there that deleting the database deletes the master template,
+  which from the next exercise on can hold edits that aren't in
+  `resume.json`. When starting over, offer to save it first: write the
+  output of `cf d1 query <database id> --sql "SELECT resume FROM master"`
+  to a file in the project folder, and tell the student where it is.
 
   Predict, then try: before you open `/resume/nobody` (or any company they
   haven't made), ask "What do you think someone sees if they type in a
@@ -101,10 +131,11 @@ agent-instructions: |
   Completion waits on "Check it works". Confirm the deployed version is the
   one serving (`cf workers deployments list --worker <name> --per-page 1`
   matches the deploy's version ID). Then YOU fetch: `/resume/<subdirectory>`
-  returns 200 with their headline and their picked highlights in their
-  order; `/resume/nobody` returns 404; `/resume` is unchanged. Confirm the
-  row with `cf d1 query <database id> --sql "SELECT subdirectory, company,
-  live FROM versions"`. Don't take the student's word for it.
+  returns 200 with their headline and their picks in their order;
+  `/resume/nobody` returns 404; `/resume` shows everything, as before.
+  Confirm the rows with `cf d1 query <database id> --sql "SELECT
+  subdirectory, company, live FROM versions"`: the main resume (an empty
+  subdirectory) and their company. Don't take the student's word for it.
 
   Then move on to "Build your admin page".
 ---
@@ -119,23 +150,26 @@ A version changes how your resume is presented, never what's in it:
 | --- | --- |
 | Replace the headline under your name | Add a job, a skill, or a highlight that isn't in your resume |
 | Replace your summary | Change your dates, titles, or companies |
-| Choose which highlights to feature for each job, and their order | |
-| Choose which skill groups to show, and their order | |
+| Choose which sections, jobs, and highlights to show, and their order | |
 | Use a different theme | |
 
 `/resume` stays your full resume, exactly as it is.
 
 ## How it works
 
-Each company's version is one row in a database. When someone opens `/resume/acme`, the Worker looks up the `acme` row, applies it to `resume.json`, and builds the page:
+Your resume moves into a database, where it becomes your **master template**: everything you've done, every bullet, with a label (an ID) on each job and each bullet. The master template itself is never shown to anyone.
+
+A **version** is a short list of what to show from the master template, in order: these sections, these jobs, these bullets. Your main resume at `/resume` is a version too, the one that shows everything. When someone opens `/resume/acme`, the Worker looks up the `acme` version, picks those parts out of the master template, and builds the page:
 
 ```text
-/resume/acme ──▶ your Worker ──▶ the "acme" row in the database
+/resume/acme ──▶ your Worker ──▶ the "acme" version: what to show, in order
                      │
-                     └──▶ resume.json + that row ──▶ Acme's page
+                     └──▶ master template + that list ──▶ Acme's page
 ```
 
-The database is [D1](https://developers.cloudflare.com/d1/), Cloudflare's SQL database. Think of it as a spreadsheet that lives next to your Worker: one row per company. Your Worker reaches it through a [binding](https://developers.cloudflare.com/workers/runtime-apis/bindings/), a connection Cloudflare sets up for it, so there's no password in your code.
+Because versions point at labels rather than copying your words, a bullet you reword later changes in every version that shows it. In the next exercise you'll get a page where you can do that yourself.
+
+The database is [D1](https://developers.cloudflare.com/d1/), Cloudflare's SQL database. Think of it as a spreadsheet that lives next to your Worker. Your Worker reaches it through a [binding](https://developers.cloudflare.com/workers/runtime-apis/bindings/), a connection Cloudflare sets up for it, so there's no password in your code.
 
 ## Add the database
 
@@ -173,30 +207,42 @@ Keep `domains` or `triggers` as they were in "Claim your domain". Then your agen
 cf workers types
 ```
 
-## Describe the table
+## Describe the tables
 
-The table's columns are written as a [migration](https://developers.cloudflare.com/d1/reference/migrations/): a numbered file of instructions for setting up the database. Migrations run in order, each one only once, so you can add a column later without losing what's already there.
+The tables are written as a [migration](https://developers.cloudflare.com/d1/reference/migrations/): a numbered file of instructions for setting up the database. Migrations run in order, each one only once, so you can add a column later without losing what's already there.
 
 ```sh
 cf d1 migrations create "create versions"
 ```
 
 ```sql title="migrations/0001_create_versions.sql"
--- One row per company you tailor your resume for.
+-- Your master template: your whole resume, with an ID on every entry and
+-- bullet. There's only ever one row, and it's never shown as it is.
+CREATE TABLE master (
+  id INTEGER PRIMARY KEY CHECK (id = 1),
+  -- JSON: your resume, with the IDs.
+  resume TEXT NOT NULL,
+  updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+-- One row per version: your main resume, and one for each company.
 CREATE TABLE versions (
   -- The part of the address after /resume/, like "acme" in /resume/acme.
+  -- Empty for your main resume, at /resume.
   subdirectory TEXT PRIMARY KEY,
+  -- The company's name, or "Main resume".
   company TEXT NOT NULL,
-  -- Replaces the title under your name. Empty means "use the one in resume.json".
+  -- Replaces the title under your name. Empty means "use the master template's".
   headline TEXT,
-  -- Replaces your summary. Empty means "use the one in resume.json".
+  -- Replaces your summary. Empty means "use the master template's".
   summary TEXT,
   -- Which theme this version uses. Empty means the site's default.
   theme TEXT,
-  -- JSON: for each job, which of its highlights to show, in order.
-  highlights TEXT,
-  -- JSON: which skill groups to show, in order.
-  skills TEXT,
+  -- JSON: which sections, entries, and bullets to show, in order, by ID.
+  layout TEXT NOT NULL,
+  -- JSON: every ID the master template had when this version was last saved.
+  -- Anything added to the master template after that is new to this version.
+  known TEXT NOT NULL DEFAULT '[]',
   -- 1 means anyone with the link can see it, 0 means it's switched off.
   live INTEGER NOT NULL DEFAULT 1,
   created_at TEXT NOT NULL DEFAULT (datetime('now')),
@@ -204,15 +250,183 @@ CREATE TABLE versions (
 );
 ```
 
-The `live` column is for the next exercise's on/off switch. Every version starts out on.
+- `master` has one row: your whole resume, as JSON.
+- `versions` has one row per version. Your main resume is the row with an empty subdirectory. `layout` is the list of what to show, by ID.
+- `known` is for the next exercise: when you add a bullet to your master template later, each version can tell it's new, and keeps it hidden until you pick it.
+- `live` is for the next exercise's on/off switch. Every version starts out on.
 
-## Build a company's version
+## Bring your resume in
 
-`src/versions.ts` finds a live version and applies it to `resume.json`. `tailor` only picks from what's already in your resume: if a version names a highlight or skill that isn't in `resume.json`, it's left out.
+`src/master.ts` turns `resume.json` into a master template, giving every entry and bullet an ID, and builds a version's resume from a layout. `build` only picks from the master template: if a layout names an ID that isn't there, it's skipped, so a version can never show something you didn't write.
+
+```ts title="src/master.ts"
+import { type Resume, type Section, SECTIONS } from "./resume.ts";
+
+// Your master template: everything on your resume, with an ID on every entry
+// (a job, a project, a degree...) and every bullet, so versions can pick them
+// by ID. Reword a bullet and every version that shows it changes with it.
+// The master template itself is never shown to anyone.
+
+export interface Bullet {
+	id: string;
+	text: string;
+}
+
+type Entry<S extends Section> = NonNullable<Resume[S]>[number];
+type WithId<T> = T & { id: string };
+type WithBullets<T> = Omit<T, "highlights"> & { id: string; highlights: Bullet[] };
+
+export interface Master {
+	basics: Resume["basics"];
+	work: WithBullets<Entry<"work">>[];
+	projects: WithBullets<Entry<"projects">>[];
+	education: WithId<Entry<"education">>[];
+	certificates: WithId<Entry<"certificates">>[];
+	skills: WithId<Entry<"skills">>[];
+}
+
+// What a version shows: which sections, which entries in each, and for jobs
+// and projects, which bullets. All in the order they appear on the page.
+export type Layout = { section: Section; entries: { id: string; bullets?: string[] }[] }[];
+
+// A short random ID, like "3f9a1c2e".
+export function newId(): string {
+	return crypto.randomUUID().slice(0, 8);
+}
+
+// Turns resume.json into a master template, giving everything an ID.
+export function fromResume(resume: Resume): Master {
+	const bullets = (highlights: string[] = []) => highlights.map((text) => ({ id: newId(), text }));
+	return {
+		basics: resume.basics,
+		work: (resume.work ?? []).map((job) => ({
+			...job,
+			id: newId(),
+			highlights: bullets(job.highlights),
+		})),
+		projects: (resume.projects ?? []).map((project) => ({
+			...project,
+			id: newId(),
+			highlights: bullets(project.highlights),
+		})),
+		education: (resume.education ?? []).map((e) => ({ ...e, id: newId() })),
+		certificates: (resume.certificates ?? []).map((c) => ({ ...c, id: newId() })),
+		skills: (resume.skills ?? []).map((s) => ({ ...s, id: newId() })),
+	};
+}
+
+// A layout that shows everything in the master template, in its own order.
+export function everything(master: Master): Layout {
+	return SECTIONS.map((section) => ({
+		section,
+		entries: master[section].map((entry) => ({
+			id: entry.id,
+			...("highlights" in entry && { bullets: entry.highlights.map((b) => b.id) }),
+		})),
+	}));
+}
+
+// Every ID in the master template: entries and bullets.
+export function idsIn(master: Master): string[] {
+	return SECTIONS.flatMap((section) =>
+		master[section].flatMap((entry) => [
+			entry.id,
+			...("highlights" in entry ? entry.highlights.map((b) => b.id) : []),
+		]),
+	);
+}
+
+// Builds the resume a layout describes, ready for the page, and the order of
+// its sections. It can only pick from the master template: an ID that isn't
+// there is skipped, so a version can never show something you didn't write.
+export function build(master: Master, layout: Layout): { resume: Resume; order: Section[] } {
+	const resume: Resume = { basics: master.basics };
+	const order: Section[] = [];
+
+	for (const { section, entries } of Array.isArray(layout) ? layout : []) {
+		if (!SECTIONS.includes(section) || order.includes(section)) continue;
+		order.push(section);
+		const shown = Array.isArray(entries) ? entries : [];
+		if (section === "work") resume.work = withBullets(master.work, shown);
+		if (section === "projects") resume.projects = withBullets(master.projects, shown);
+		if (section === "education") resume.education = plain(master.education, shown);
+		if (section === "certificates") resume.certificates = plain(master.certificates, shown);
+		if (section === "skills") resume.skills = plain(master.skills, shown);
+	}
+	return { resume, order };
+}
+
+type Shown = Layout[number]["entries"];
+
+// The entries a layout names, in its order, each one once.
+function pick<T extends { id: string }>(items: T[], shown: Shown) {
+	const seen = new Set<string>();
+	return shown.flatMap((s) => {
+		const item = items.find((i) => i.id === s?.id);
+		if (!item || seen.has(item.id)) return [];
+		seen.add(item.id);
+		return [{ item, bullets: Array.isArray(s.bullets) ? s.bullets : [] }];
+	});
+}
+
+function plain<T extends { id: string }>(items: T[], shown: Shown): T[] {
+	return pick(items, shown).map(({ item }) => item);
+}
+
+// Jobs and projects, with only the bullets the layout picked, in its order.
+function withBullets<T extends { id: string; highlights: Bullet[] }>(items: T[], shown: Shown) {
+	return pick(items, shown).map(({ item, bullets }) => ({
+		...item,
+		highlights: [...new Set(bullets)].flatMap(
+			(b) => item.highlights.find((h) => h.id === b)?.text ?? [],
+		),
+	}));
+}
+```
+
+`scripts/import-resume.ts` copies `resume.json` into the database once, and sets up your main resume to show all of it:
+
+```ts title="scripts/import-resume.ts"
+// Copies resume.json into the database as your master template, and sets up
+// your main resume at /resume to show all of it. It prints the database
+// commands; your agent runs them once, with:
+//   cf d1 query <database id> --batch "$(node scripts/import-resume.ts)"
+// Running it again does nothing: the master template is already there.
+import { everything, fromResume, idsIn } from "../src/master.ts";
+import { resume } from "../src/resume.ts";
+
+const master = fromResume(resume);
+
+console.log(
+	JSON.stringify([
+		{
+			sql: "INSERT INTO master (id, resume) VALUES (1, ?)",
+			params: [JSON.stringify(master)],
+		},
+		{
+			sql: "INSERT INTO versions (subdirectory, company, layout, known) VALUES ('', 'Main resume', ?, ?)",
+			params: [JSON.stringify(everything(master)), JSON.stringify(idsIn(master))],
+		},
+	]),
+);
+```
+
+Your agent adds `scripts` to the folders the typecheck covers, in `tsconfig.json`:
+
+```json
+"include": ["src", "test", "scripts", "cloudflare.config.ts", ".cloudflare/types"]
+```
+
+After the import, `resume.json` stays in the project as the starting point and the tests' sample resume, but the site no longer reads it: your resume lives in the database. Changing `resume.json` changes nothing on your site.
+
+## Build a version
+
+`src/versions.ts` finds a live version, reads the master template, and puts the two together. A version's own headline and summary replace the master template's, if it has them:
 
 ```ts title="src/versions.ts"
 import { env } from "cloudflare:workers";
-import type { Resume } from "./resume.ts";
+import { build, type Layout, type Master } from "./master.ts";
+import type { Resume, Section } from "./resume.ts";
 import { isThemeName, site, type ThemeName } from "./themes.ts";
 
 // One row of the versions table.
@@ -222,12 +436,15 @@ export interface Version {
 	headline: string | null;
 	summary: string | null;
 	theme: string | null;
-	highlights: string | null;
-	skills: string | null;
+	layout: string;
+	known: string;
 	live: number;
 	created_at: string;
 	updated_at: string;
 }
+
+// Your main resume's subdirectory: none. It lives at /resume itself.
+export const MAIN = "";
 
 // Subdirectories are lowercase letters, numbers, and hyphens: "acme", "acme-analytics".
 export const SUBDIRECTORY = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -243,16 +460,20 @@ export function toSubdirectory(company: string): string {
 		.replace(/-+$/, "");
 }
 
+// The master template, or null before it's been imported.
+export async function getMaster(): Promise<Master | null> {
+	const row = await env.DB.prepare("SELECT resume FROM master WHERE id = 1").first<{
+		resume: string;
+	}>();
+	return row ? (parseJson<Master>(row.resume) ?? null) : null;
+}
+
 // A live version, or null if there isn't one at that subdirectory.
+// MAIN finds your main resume.
 export async function findLiveVersion(subdirectory: string): Promise<Version | null> {
 	return env.DB.prepare("SELECT * FROM versions WHERE subdirectory = ? AND live = 1")
 		.bind(subdirectory)
 		.first<Version>();
-}
-
-// How a job is named in a version's highlights: "Acme Analytics / Senior Product Designer".
-export function jobKey(job: { name: string; position: string }): string {
-	return `${job.name} / ${job.position}`;
 }
 
 // Reads a JSON column, or gives undefined if it's empty or broken.
@@ -265,68 +486,60 @@ export function parseJson<T>(text: string | null): T | undefined {
 	}
 }
 
-// Builds a company's version of the resume from resume.json. A version can
-// replace the headline and summary, and choose which highlights and skill
-// groups to show and in what order. It can only pick from what's already in
-// resume.json: anything else in it is ignored.
-export function tailor(resume: Resume, version: Version): { resume: Resume; theme: ThemeName } {
-	const highlights = parseJson<Record<string, string[]>>(version.highlights) ?? {};
-	const skills = parseJson<string[]>(version.skills);
-
-	const tailored: Resume = {
-		...resume,
-		basics: {
-			...resume.basics,
-			label: version.headline || resume.basics.label,
-			summary: version.summary || resume.basics.summary,
-		},
-		work: resume.work?.map((job) => {
-			const chosen = highlights[jobKey(job)];
-			if (!Array.isArray(chosen)) return job;
-			return { ...job, highlights: chosen.filter((h) => job.highlights?.includes(h)) };
-		}),
-		skills: Array.isArray(skills)
-			? skills.flatMap((name) => resume.skills?.filter((s) => s.name === name) ?? [])
-			: resume.skills,
+// Builds a version of your resume from the master template: the sections,
+// entries, and bullets it picked, in its order, with its own headline and
+// summary if it has them.
+export function tailor(
+	master: Master,
+	version: Version,
+): { resume: Resume; order: Section[]; theme: ThemeName } {
+	const { resume, order } = build(master, parseJson<Layout>(version.layout) ?? []);
+	resume.basics = {
+		...resume.basics,
+		label: version.headline || resume.basics.label,
+		summary: version.summary || resume.basics.summary,
 	};
-
 	const theme = version.theme ?? undefined;
-	return { resume: tailored, theme: isThemeName(theme) ? theme : site.defaultTheme };
+	return { resume, order, theme: isThemeName(theme) ? theme : site.defaultTheme };
 }
 ```
 
 Anyone who types an address with no live version behind it gets the same plain page. It doesn't say whether a version never existed or is switched off:
 
 ```tsx title="src/NotFoundPage.tsx"
+import { raw } from "hono/html";
+
 // What anyone sees at an address with no live resume behind it. It says the
 // same thing whether a version never existed or is switched off.
 export function NotFoundPage() {
 	return (
-		<html lang="en">
-			<head>
-				<meta charset="utf-8" />
-				<meta name="viewport" content="width=device-width, initial-scale=1" />
-				<meta name="robots" content="noindex, nofollow" />
-				<title>Not found</title>
-			</head>
-			<body style="font-family:system-ui,sans-serif;max-width:32rem;margin:4rem auto;padding:0 1.25rem">
-				<h1>Not found</h1>
-				<p>There's no resume at this address.</p>
-			</body>
-		</html>
+		<>
+			{raw("<!DOCTYPE html>")}
+			<html lang="en">
+				<head>
+					<meta charset="utf-8" />
+					<meta name="viewport" content="width=device-width, initial-scale=1" />
+					<meta name="robots" content="noindex, nofollow" />
+					<title>Not found</title>
+				</head>
+				<body style="font-family:system-ui,sans-serif;max-width:32rem;margin:4rem auto;padding:0 1.25rem">
+					<h1>Not found</h1>
+					<p>There's no resume at this address.</p>
+				</body>
+			</html>
+		</>
 	);
 }
 ```
 
-`src/index.tsx` gets a route for `/resume/<subdirectory>`. Everything else stays the same (if your resume shares the domain with a site, there's still no home page line):
+`src/index.tsx` now builds `/resume` from your main resume's version, and gets a route for `/resume/<subdirectory>`. If your resume shares the domain with a site, there's still no home page line:
 
 ```tsx title="src/index.tsx"
-import { Hono } from "hono";
+import { type Context, Hono } from "hono";
 import { NotFoundPage } from "./NotFoundPage.tsx";
-import { resume } from "./resume.ts";
 import { ResumePage } from "./ResumePage.tsx";
-import { isThemeName, site } from "./themes.ts";
-import { findLiveVersion, SUBDIRECTORY, tailor } from "./versions.ts";
+import { isThemeName } from "./themes.ts";
+import { findLiveVersion, getMaster, MAIN, SUBDIRECTORY, tailor } from "./versions.ts";
 
 const app = new Hono();
 
@@ -336,32 +549,44 @@ app.use("*", async (c, next) => {
 	c.header("X-Robots-Tag", "noindex, nofollow");
 });
 
-// Your resume. Add ?theme=modern (or another theme's name) to preview a look.
-app.get("/resume", (c) => {
-	const requested = c.req.query("theme");
-	const theme = isThemeName(requested) ? requested : site.defaultTheme;
-	return c.html(<ResumePage resume={resume} theme={theme} />);
-});
+// Shows a live version, or "Not found" if it's switched off or doesn't exist.
+async function show(c: Context, subdirectory: string, theme?: string) {
+	const version = await findLiveVersion(subdirectory);
+	const master = version && (await getMaster());
+	if (!version || !master) return c.html(<NotFoundPage />, 404);
+
+	const tailored = tailor(master, version);
+	return c.html(
+		<ResumePage
+			resume={tailored.resume}
+			order={tailored.order}
+			theme={isThemeName(theme) ? theme : tailored.theme}
+		/>,
+	);
+}
+
+// Your main resume. Add ?theme=modern (or another theme's name) to preview a look.
+app.get("/resume", (c) => show(c, MAIN, c.req.query("theme")));
 
 // A company's version, like /resume/acme.
-app.get("/resume/:subdirectory", async (c) => {
+app.get("/resume/:subdirectory", (c) => {
 	const subdirectory = c.req.param("subdirectory");
-	const version = SUBDIRECTORY.test(subdirectory) ? await findLiveVersion(subdirectory) : null;
-	if (!version) return c.html(<NotFoundPage />, 404);
-
-	const tailored = tailor(resume, version);
-	return c.html(<ResumePage resume={tailored.resume} theme={tailored.theme} />);
+	if (!SUBDIRECTORY.test(subdirectory)) return c.html(<NotFoundPage />, 404);
+	return show(c, subdirectory);
 });
 
-// The Worker has the whole domain, so the home page sends visitors to the resume.
-app.get("/", (c) => c.redirect("/resume"));
+// The Worker has the whole domain, so the home page sends visitors to your
+// main resume, or says "Not found" while it's switched off.
+app.get("/", async (c) =>
+	(await findLiveVersion(MAIN)) ? c.redirect("/resume") : c.html(<NotFoundPage />, 404),
+);
 
 export default app;
 ```
 
 ## Test it
 
-The tests run against a local copy of the database with the same table. They check a company's version, that a highlight that isn't in your resume never shows up, and that an unknown or switched-off company gets a 404.
+The tests run against a local copy of the database with the same tables, with the sample resume imported before each test, the way the import script does it. They check a company's version, that nothing outside the master template ever shows up, that the main resume shows everything, and that an unknown or switched-off version gets a 404.
 
 The test setup hands the migrations to the tests and applies them before each run:
 
@@ -384,9 +609,36 @@ export default defineConfig({
 ```ts title="test/apply-migrations.ts"
 import { applyD1Migrations } from "cloudflare:test";
 import { env } from "cloudflare:workers";
+import { beforeEach } from "vite-plus/test";
+import { seed } from "./seed.ts";
 
-// Each test run starts with an empty database that has the versions table.
+// Each test file starts with an empty database that has the tables, and each
+// test starts with the example resume imported, as the import script does.
 await applyD1Migrations(env.DB, env.TEST_MIGRATIONS);
+beforeEach(seed);
+```
+
+```ts title="test/seed.ts"
+import { env } from "cloudflare:workers";
+import { everything, fromResume, idsIn } from "../src/master.ts";
+import { resume } from "../src/resume.ts";
+
+// The example resume as a master template, with the same IDs in every test.
+export const master = fromResume(resume);
+
+// Puts back the master template and the main resume, showing everything,
+// and removes every company's version.
+export async function seed() {
+	await env.DB.batch([
+		env.DB.prepare("DELETE FROM versions"),
+		env.DB.prepare("INSERT OR REPLACE INTO master (id, resume) VALUES (1, ?)").bind(
+			JSON.stringify(master),
+		),
+		env.DB.prepare(
+			"INSERT INTO versions (subdirectory, company, layout, known) VALUES ('', 'Main resume', ?, ?)",
+		).bind(JSON.stringify(everything(master)), JSON.stringify(idsIn(master))),
+	]);
+}
 ```
 
 ```ts title="test/env.d.ts"
@@ -401,58 +653,91 @@ declare namespace Cloudflare {
 ```ts title="test/versions.test.ts"
 import { env, exports } from "cloudflare:workers";
 import { beforeEach, expect, it } from "vite-plus/test";
-import { resume } from "../src/resume.ts";
-import { jobKey, SUBDIRECTORY, toSubdirectory } from "../src/versions.ts";
+import { build, type Layout } from "../src/master.ts";
+import { SUBDIRECTORY, toSubdirectory } from "../src/versions.ts";
 import { escapeHtml } from "./html.ts";
+import { master } from "./seed.ts";
 
-const firstJob = resume.work![0]!;
+const [acme, brightside] = master.work;
+const [design, research] = master.skills;
+
+// Acme's version: Brightside first, then only Acme's second bullet, then
+// skills. No education. "invented" isn't in the master template.
+const acmeLayout: Layout = [
+	{
+		section: "work",
+		entries: [
+			{ id: brightside!.id, bullets: [] },
+			{ id: acme!.id, bullets: [acme!.highlights[1]!.id, "invented"] },
+		],
+	},
+	{ section: "skills", entries: [{ id: research!.id }, { id: "invented" }] },
+];
 
 beforeEach(async () => {
 	await env.DB.prepare(
-		"INSERT OR REPLACE INTO versions (subdirectory, company, headline, highlights) VALUES (?, ?, ?, ?)",
+		"INSERT INTO versions (subdirectory, company, headline, layout) VALUES (?, ?, ?, ?)",
 	)
-		.bind(
-			"acme",
-			"Acme",
-			"Designer for data-heavy products",
-			JSON.stringify({
-				[jobKey(firstJob)]: [firstJob.highlights![1], "Invented: led a team of 200."],
-			}),
-		)
+		.bind("acme", "Acme", "Designer for data-heavy products", JSON.stringify(acmeLayout))
 		.run();
 });
 
+async function page(path: string) {
+	const response = await exports.default.fetch(`https://example.com${path}`);
+	return { status: response.status, html: await response.text(), response };
+}
+
 it("shows a company's version with its headline", async () => {
-	const response = await exports.default.fetch("https://example.com/resume/acme");
-	expect(response.status).toBe(200);
-	const html = await response.text();
+	const { status, html } = await page("/resume/acme");
+	expect(status).toBe(200);
 	expect(html).toContain("Designer for data-heavy products");
-	expect(html).toContain(escapeHtml(resume.basics.name));
+	expect(html).toContain(escapeHtml(master.basics.name));
 });
 
-it("only shows highlights that are in resume.json", async () => {
-	const html = await (await exports.default.fetch("https://example.com/resume/acme")).text();
-	expect(html).toContain(escapeHtml(firstJob.highlights![1]));
-	expect(html).not.toContain(escapeHtml(firstJob.highlights![0]));
-	expect(html).not.toContain("Invented");
+it("shows only what the version picked, in its order", async () => {
+	const { html } = await page("/resume/acme");
+	expect(html).toContain(escapeHtml(acme!.highlights[1]!.text));
+	expect(html).not.toContain(escapeHtml(acme!.highlights[0]!.text));
+	expect(html).not.toContain("Education");
+	expect(html).not.toContain(escapeHtml(design!.keywords![0]!));
+	expect(html.indexOf(escapeHtml(brightside!.name))).toBeLessThan(
+		html.indexOf(escapeHtml(acme!.name)),
+	);
+	expect(html.indexOf("Experience")).toBeLessThan(html.indexOf("Skills"));
+});
+
+it("skips anything that isn't in the master template", () => {
+	const { resume, order } = build(master, acmeLayout);
+	expect(resume.work?.[1]?.highlights).toEqual([acme!.highlights[1]!.text]);
+	expect(resume.skills).toEqual([research]);
+	expect(order).toEqual(["work", "skills"]);
 });
 
 it("returns 404 for a company with no version", async () => {
-	const response = await exports.default.fetch("https://example.com/resume/nobody");
-	expect(response.status).toBe(404);
+	const { status, response } = await page("/resume/nobody");
+	expect(status).toBe(404);
 	expect(response.headers.get("x-robots-tag")).toContain("noindex");
 });
 
 it("returns 404 for a version that's switched off", async () => {
 	await env.DB.prepare("UPDATE versions SET live = 0 WHERE subdirectory = 'acme'").run();
-	const response = await exports.default.fetch("https://example.com/resume/acme");
-	expect(response.status).toBe(404);
+	expect((await page("/resume/acme")).status).toBe(404);
 });
 
-it("leaves /resume as it is", async () => {
-	const html = await (await exports.default.fetch("https://example.com/resume")).text();
-	expect(html).toContain(escapeHtml(firstJob.highlights![0]));
+it("shows everything on your main resume", async () => {
+	const { status, html } = await page("/resume");
+	expect(status).toBe(200);
+	for (const job of master.work) {
+		for (const bullet of job.highlights) expect(html).toContain(escapeHtml(bullet.text));
+	}
 	expect(html).not.toContain("Designer for data-heavy products");
+});
+
+it("says Not found for your main resume while it's switched off", async () => {
+	await env.DB.prepare("UPDATE versions SET live = 0 WHERE subdirectory = ''").run();
+	expect((await page("/resume")).status).toBe(404);
+	expect((await page("/")).status).toBe(404);
+	expect((await page("/resume/acme")).status).toBe(200);
 });
 
 it("turns a company name into a subdirectory", () => {
@@ -470,31 +755,31 @@ npm test
 
 ## Publish it
 
-Your agent deploys, which creates the database, then right away sets up its table:
+Your agent deploys, which creates the database, then right away sets up its tables and imports your resume:
 
 ```sh
 npm run deploy
 cf d1 migrations apply <your database id>
+cf d1 query <your database id> --batch "$(node scripts/import-resume.ts)"
 ```
 
-It does the same for the local copy you use while developing:
+For the minute between the deploy and the import, `/resume` doesn't show your resume. After the import it looks exactly as before.
 
-```sh
-cf d1 migrations apply <your database id> --local --persist-to .cloudflare/state
-```
+Your agent does the same for the local copy you use while developing.
 
 ## Add your first company
 
-You choose the company, its subdirectory, the headline, and which highlights to feature. Your agent adds the row:
+You choose the company, its subdirectory, the headline, and what to show. Your agent writes the version's list using the IDs in your master template, and adds the row:
 
 ```sh
 cf d1 query <your database id> \
-  --sql "INSERT INTO versions (subdirectory, company, headline, highlights) VALUES (?, ?, ?, ?)" \
+  --sql "INSERT INTO versions (subdirectory, company, headline, layout, known) VALUES (?, ?, ?, ?, ?)" \
   --params acme "Acme" "Designer for data-heavy products" \
-  '{"Acme Analytics / Senior Product Designer":["Built the design system used by six product teams & two partner agencies.","Redesigned the report builder, cutting a new user's time to first report from 20 minutes to 4."]}'
+  '[{"section":"work","entries":[{"id":"3f9a1c2e","bullets":["b81d0e47","0c5e9a13"]}]},{"section":"skills","entries":[{"id":"7d2f4b90"}]}]' \
+  '["3f9a1c2e","b81d0e47","0c5e9a13","7d2f4b90"]'
 ```
 
-For now your agent adds versions for you. In the next exercise you'll get an admin page to do it yourself.
+This one shows one job with two of its bullets, in that order, then one skill group. Everything else is hidden. For now your agent adds versions for you. In the next exercise you'll get an admin page to do it yourself.
 
 ## Who can see it
 
@@ -507,6 +792,6 @@ A version isn't listed anywhere: there's no page of links, and search engines ar
 
 ## Check it works
 
-- `yourdomain/resume/<company>` shows your headline and the highlights you picked, in your order.
+- `yourdomain/resume/<company>` shows your headline and what you picked, in your order.
 - A company with no version gets "Not found".
 - `yourdomain/resume` hasn't changed.
