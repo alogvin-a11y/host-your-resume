@@ -60,9 +60,9 @@ One Worker (Hono with JSX, scaffolded with `cf init`), stable across exercises:
 | `/resume` | publish-your-resume | The base resume, rendered from `resume.json` |
 | `/resume/<company>` | tailor-it-per-company | A tailored version, stored in D1 |
 | `/admin` | build-your-admin-page | Behind Cloudflare Access: versions, on/off toggle, editing |
-| `/resume/<company>.pdf` | export-a-pdf | Rendered by Browser Run, cached in R2 |
-| `/admin/applications` | track-your-applications | Tracker, saved job descriptions, view counts |
-| `/admin/.../draft` | ai-enable-your-resume | Workers AI draft for review |
+| `/resume.pdf`, `/resume/<company>.pdf` | export-a-pdf | Printed by Browser Run from the page's own HTML, kept in R2 under a fingerprint of that HTML |
+| `/admin/applications` | track-your-applications | Tracker, saved job descriptions, view counts (D1 `applications` and `views`) |
+| `/admin/applications/<id>/draft` | ai-enable-your-resume | Workers AI draft, shown in the version form for review; nothing saved until the student saves |
 
 ## Before changing an exercise
 
