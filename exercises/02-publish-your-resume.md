@@ -199,7 +199,7 @@ Your agent writes what it found into `src/resume.json`, word for word. Here's th
 }
 ```
 
-Next to it, `src/resume.ts` describes the file's shape. When something in `resume.json` doesn't fit (say, a job with no title), the project's checks fail before anything goes live:
+Next to it, `src/resume.ts` describes the file's shape, and names the sections a resume can have, in the order the page shows them. When something in `resume.json` doesn't fit (say, a job with no title), the project's checks fail before anything goes live:
 
 ```ts title="src/resume.ts"
 // The shape of resume.json. It follows the JSON Resume standard
@@ -246,7 +246,18 @@ export interface Resume {
 	skills?: { name: string; keywords?: string[] }[];
 }
 
-import data from "./resume.json";
+// The sections a resume can have, in the order they're shown, and their headings.
+export const SECTIONS = ["work", "projects", "education", "certificates", "skills"] as const;
+export type Section = (typeof SECTIONS)[number];
+export const SECTION_TITLES: Record<Section, string> = {
+	work: "Experience",
+	projects: "Projects",
+	education: "Education",
+	certificates: "Certifications",
+	skills: "Skills",
+};
+
+import data from "./resume.json" with { type: "json" };
 
 // Assigning to the type makes the typecheck catch a malformed resume.json.
 export const resume: Resume = data;
@@ -423,10 +434,11 @@ export const modeSwitchScript = `(() => {
 
 ## Build the page
 
-`src/ResumePage.tsx` lays out each section of `resume.json`. Your resume's text goes into the page as text, never as code, and links only ever go to web addresses:
+`src/ResumePage.tsx` lays out each section of `resume.json`, in order. Each section is drawn on its own, so later on a version of your resume can show fewer sections or put them in a different order. Your resume's text goes into the page as text, never as code, and links only ever go to web addresses. The first line of the page, `<!DOCTYPE html>`, tells browsers to use today's layout rules rather than old compatibility ones:
 
 ```tsx title="src/ResumePage.tsx"
-import type { Resume } from "./resume.ts";
+import { raw } from "hono/html";
+import { type Resume, type Section, SECTION_TITLES, SECTIONS } from "./resume.ts";
 import { modeSwitchScript, site, stylesheet, type ThemeName } from "./themes.ts";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -439,7 +451,7 @@ function formatDate(date: string | undefined): string {
 	return name ? `${name} ${year}` : (year ?? "");
 }
 
-function dateRange(start?: string, end?: string): string {
+export function dateRange(start?: string, end?: string): string {
 	if (!start && !end) return "";
 	if (!start) return formatDate(end);
 	return `${formatDate(start)} – ${end ? formatDate(end) : "Present"}`;
@@ -450,163 +462,186 @@ function safeUrl(url: string | undefined): string | undefined {
 	return url && /^https?:\/\//i.test(url) ? url : undefined;
 }
 
-export function ResumePage({ resume, theme }: { resume: Resume; theme: ThemeName }) {
+// How each section of the resume looks. A section with nothing in it is left out.
+const sections: Record<Section, (resume: Resume) => unknown> = {
+	work: (resume) =>
+		resume.work?.length ? (
+			<section>
+				<h2>{SECTION_TITLES.work}</h2>
+				{resume.work.map((job) => (
+					<article class="entry">
+						<header>
+							<h3>
+								{job.position} <span class="org">· {job.name}</span>
+							</h3>
+							<span class="when">{dateRange(job.startDate, job.endDate)}</span>
+						</header>
+						{job.summary && <p>{job.summary}</p>}
+						{job.highlights?.length ? (
+							<ul class="highlights">
+								{job.highlights.map((h) => (
+									<li>{h}</li>
+								))}
+							</ul>
+						) : null}
+					</article>
+				))}
+			</section>
+		) : null,
+
+	projects: (resume) =>
+		resume.projects?.length ? (
+			<section>
+				<h2>{SECTION_TITLES.projects}</h2>
+				{resume.projects.map((p) => {
+					const url = safeUrl(p.url);
+					return (
+						<article class="entry">
+							<header>
+								<h3>{url ? <a href={url}>{p.name}</a> : p.name}</h3>
+								<span class="when">{dateRange(p.startDate, p.endDate)}</span>
+							</header>
+							{p.description && <p>{p.description}</p>}
+							{p.highlights?.length ? (
+								<ul class="highlights">
+									{p.highlights.map((h) => (
+										<li>{h}</li>
+									))}
+								</ul>
+							) : null}
+						</article>
+					);
+				})}
+			</section>
+		) : null,
+
+	education: (resume) =>
+		resume.education?.length ? (
+			<section>
+				<h2>{SECTION_TITLES.education}</h2>
+				{resume.education.map((e) => (
+					<article class="entry">
+						<header>
+							<h3>
+								{[e.studyType, e.area].filter(Boolean).join(", ")}{" "}
+								<span class="org">· {e.institution}</span>
+							</h3>
+							<span class="when">{dateRange(e.startDate, e.endDate)}</span>
+						</header>
+					</article>
+				))}
+			</section>
+		) : null,
+
+	certificates: (resume) =>
+		resume.certificates?.length ? (
+			<section>
+				<h2>{SECTION_TITLES.certificates}</h2>
+				<ul class="highlights">
+					{resume.certificates.map((c) => (
+						<li>
+							{c.name}
+							{c.issuer && `, ${c.issuer}`}
+							{c.date && ` (${formatDate(c.date)})`}
+						</li>
+					))}
+				</ul>
+			</section>
+		) : null,
+
+	skills: (resume) =>
+		resume.skills?.length ? (
+			<section>
+				<h2>{SECTION_TITLES.skills}</h2>
+				<dl class="skills">
+					{resume.skills.map((s) => (
+						<>
+							<dt>{s.name}</dt>
+							<dd>{s.keywords?.join(", ")}</dd>
+						</>
+					))}
+				</dl>
+			</section>
+		) : null,
+};
+
+// `order` is which sections to show, and in what order.
+export function ResumePage({
+	resume,
+	theme,
+	order = SECTIONS,
+}: {
+	resume: Resume;
+	theme: ThemeName;
+	order?: readonly Section[];
+}) {
 	const { basics } = resume;
 	const where = [basics.location?.city, basics.location?.region].filter(Boolean).join(", ");
 	const site_url = safeUrl(basics.url);
 
+	// The doctype line tells browsers to use today's layout rules.
 	return (
-		<html lang="en">
-			<head>
-				<meta charset="utf-8" />
-				<meta name="viewport" content="width=device-width, initial-scale=1" />
-				<meta name="robots" content="noindex, nofollow" />
-				<title>{`${basics.name} – Resume`}</title>
-				<style dangerouslySetInnerHTML={{ __html: stylesheet(theme, site.colorMode) }} />
-			</head>
-			<body>
-				{site.colorMode === "switch" && (
-					<div class="toolbar no-print">
-						<button id="mode-switch" type="button">
-							Light / dark
-						</button>
-					</div>
-				)}
-				<main>
-					<header>
-						<h1>{basics.name}</h1>
-						{basics.label && <p class="label">{basics.label}</p>}
-						<ul class="contact">
-							{basics.email && (
-								<li>
-									<a href={`mailto:${basics.email}`}>{basics.email}</a>
-								</li>
-							)}
-							{basics.phone && <li>{basics.phone}</li>}
-							{where && <li>{where}</li>}
-							{site_url && (
-								<li>
-									<a href={site_url}>{site_url.replace(/^https?:\/\//, "")}</a>
-								</li>
-							)}
-							{basics.profiles?.map((p) => {
-								const url = safeUrl(p.url);
-								return url ? (
-									<li>
-										<a href={url}>{p.network}</a>
-									</li>
-								) : null;
-							})}
-						</ul>
-					</header>
-
-					{basics.summary && (
-						<section>
-							<h2>Summary</h2>
-							<p>{basics.summary}</p>
-						</section>
+		<>
+			{raw("<!DOCTYPE html>")}
+			<html lang="en">
+				<head>
+					<meta charset="utf-8" />
+					<meta name="viewport" content="width=device-width, initial-scale=1" />
+					<meta name="robots" content="noindex, nofollow" />
+					<title>{`${basics.name} – Resume`}</title>
+					<style dangerouslySetInnerHTML={{ __html: stylesheet(theme, site.colorMode) }} />
+				</head>
+				<body>
+					{site.colorMode === "switch" && (
+						<div class="toolbar no-print">
+							<button id="mode-switch" type="button">
+								Light / dark
+							</button>
+						</div>
 					)}
-
-					{resume.work?.length ? (
-						<section>
-							<h2>Experience</h2>
-							{resume.work.map((job) => (
-								<article class="entry">
-									<header>
-										<h3>
-											{job.position} <span class="org">· {job.name}</span>
-										</h3>
-										<span class="when">{dateRange(job.startDate, job.endDate)}</span>
-									</header>
-									{job.summary && <p>{job.summary}</p>}
-									{job.highlights?.length ? (
-										<ul class="highlights">
-											{job.highlights.map((h) => (
-												<li>{h}</li>
-											))}
-										</ul>
-									) : null}
-								</article>
-							))}
-						</section>
-					) : null}
-
-					{resume.projects?.length ? (
-						<section>
-							<h2>Projects</h2>
-							{resume.projects.map((p) => {
-								const url = safeUrl(p.url);
-								return (
-									<article class="entry">
-										<header>
-											<h3>{url ? <a href={url}>{p.name}</a> : p.name}</h3>
-											<span class="when">{dateRange(p.startDate, p.endDate)}</span>
-										</header>
-										{p.description && <p>{p.description}</p>}
-										{p.highlights?.length ? (
-											<ul class="highlights">
-												{p.highlights.map((h) => (
-													<li>{h}</li>
-												))}
-											</ul>
-										) : null}
-									</article>
-								);
-							})}
-						</section>
-					) : null}
-
-					{resume.education?.length ? (
-						<section>
-							<h2>Education</h2>
-							{resume.education.map((e) => (
-								<article class="entry">
-									<header>
-										<h3>
-											{[e.studyType, e.area].filter(Boolean).join(", ")}{" "}
-											<span class="org">· {e.institution}</span>
-										</h3>
-										<span class="when">{dateRange(e.startDate, e.endDate)}</span>
-									</header>
-								</article>
-							))}
-						</section>
-					) : null}
-
-					{resume.certificates?.length ? (
-						<section>
-							<h2>Certifications</h2>
-							<ul class="highlights">
-								{resume.certificates.map((c) => (
+					<main>
+						<header>
+							<h1>{basics.name}</h1>
+							{basics.label && <p class="label">{basics.label}</p>}
+							<ul class="contact">
+								{basics.email && (
 									<li>
-										{c.name}
-										{c.issuer && `, ${c.issuer}`}
-										{c.date && ` (${formatDate(c.date)})`}
+										<a href={`mailto:${basics.email}`}>{basics.email}</a>
 									</li>
-								))}
+								)}
+								{basics.phone && <li>{basics.phone}</li>}
+								{where && <li>{where}</li>}
+								{site_url && (
+									<li>
+										<a href={site_url}>{site_url.replace(/^https?:\/\//, "")}</a>
+									</li>
+								)}
+								{basics.profiles?.map((p) => {
+									const url = safeUrl(p.url);
+									return url ? (
+										<li>
+											<a href={url}>{p.network}</a>
+										</li>
+									) : null;
+								})}
 							</ul>
-						</section>
-					) : null}
+						</header>
 
-					{resume.skills?.length ? (
-						<section>
-							<h2>Skills</h2>
-							<dl class="skills">
-								{resume.skills.map((s) => (
-									<>
-										<dt>{s.name}</dt>
-										<dd>{s.keywords?.join(", ")}</dd>
-									</>
-								))}
-							</dl>
-						</section>
-					) : null}
-				</main>
-				{site.colorMode === "switch" && (
-					<script dangerouslySetInnerHTML={{ __html: modeSwitchScript }} />
-				)}
-			</body>
-		</html>
+						{basics.summary && (
+							<section>
+								<h2>Summary</h2>
+								<p>{basics.summary}</p>
+							</section>
+						)}
+
+						{order.map((section) => sections[section](resume))}
+					</main>
+					{site.colorMode === "switch" && (
+						<script dangerouslySetInnerHTML={{ __html: modeSwitchScript }} />
+					)}
+				</body>
+			</html>
+		</>
 	);
 }
 ```
@@ -648,7 +683,7 @@ This keeps your page out of search results. It doesn't make it private: anyone w
 
 ## Test it
 
-The tests check that the page shows your name, tells search engines to stay away, and keeps a street address and postal code out of `resume.json`. If you share the domain with another site, your agent leaves out the last test.
+The tests check that the page shows your name, starts with the line for today's layout rules, tells search engines to stay away, and keeps a street address and postal code out of `resume.json`. If you share the domain with another site, your agent leaves out the last test.
 
 The page turns a few characters into codes so browsers show them as text: an `&` in your resume is `&amp;` in the page's HTML, and an apostrophe is `&#39;`. A small helper makes the tests compare the same way:
 
@@ -676,6 +711,11 @@ it("shows the resume at /resume", async () => {
 	const response = await exports.default.fetch("https://example.com/resume");
 	expect(response.status).toBe(200);
 	expect(await response.text()).toContain(escapeHtml(resume.basics.name));
+});
+
+it("uses today's layout rules", async () => {
+	const html = await (await exports.default.fetch("https://example.com/resume")).text();
+	expect(html.startsWith("<!DOCTYPE html>")).toBe(true);
 });
 
 it("asks search engines not to list it", async () => {
