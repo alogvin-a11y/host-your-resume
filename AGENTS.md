@@ -45,7 +45,9 @@ These notes are for agents and people editing the course, not for students.
   any other course.
 - **Email Routing only.** Sending email is out of scope.
 - **Subdirectories are the company name by default** (`/resume/acme`), not random.
-  Privacy comes from `noindex` and the admin page's on/off toggle.
+  When suggesting one, the agent also offers company-plus-role (`/resume/acme-designer`)
+  for students who may apply for more than one role at a company; it's also harder to
+  guess. Privacy otherwise comes from `noindex` and the admin page's on/off toggle.
 - **Privacy guidance in "Publish your resume":** no full street address; use a dedicated
   phone number and email for applications. Suggest Burner (burnerapp.com) for a phone
   number, or Cloaked (cloaked.com) for phone and email, always with a note that these

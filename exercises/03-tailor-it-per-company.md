@@ -54,7 +54,11 @@ agent-instructions: |
   - The first company. Suggest one they're actually applying to.
   - Its subdirectory. Default to the company name made into an address
     (`toSubdirectory`: "Acme Analytics" becomes `acme-analytics`). They can
-    shorten it (`acme`).
+    shorten it (`acme`). When you suggest it, also say: if they might apply
+    for more than one role at this company, add the role, like
+    `acme-designer`, so each role can have its own version. It also makes
+    the address harder to guess than the company name alone. Let them
+    choose; either is fine.
   - The headline under their name. They can keep their own or write a new
     one. This and the summary are the only text a version can replace:
     don't write it for them, but you can offer two or three short options
@@ -776,7 +780,7 @@ Your agent does the same for the local copy you use while developing.
 
 ## Add your first company
 
-You choose the company, its subdirectory, the headline, and what to show. Your agent writes the version's list using the IDs in your master template, and adds the row:
+You choose the company, its subdirectory (the company's name, or the company and the role, like `acme-designer`), the headline, and what to show. Your agent writes the version's list using the IDs in your master template, and adds the row:
 
 ```sh
 cf d1 query <your database id> \
@@ -790,7 +794,7 @@ This one shows one job with two of its bullets, in that order, then one skill gr
 
 ## Who can see it
 
-A version isn't listed anywhere: there's no page of links, and search engines are told not to list it. But it isn't private. Anyone with the link can open it, and because subdirectories are company names, someone could guess `/resume/globex`. The next exercise adds an on/off switch, so you decide which versions are live at any moment.
+A version isn't listed anywhere: there's no page of links, and search engines are told not to list it. But it isn't private. Anyone with the link can open it, and if the subdirectory is just a company name, someone could guess `/resume/globex`. Adding the role, like `/resume/acme-designer`, makes it harder to guess, and lets you have a version for each role if you apply for more than one at the same company. The next exercise adds an on/off switch, so you decide which versions are live at any moment.
 
 ## Try it
 

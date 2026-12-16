@@ -1271,6 +1271,12 @@ export function VersionForm({
 							)}
 						</div>
 					)}
+					{!isMain && !version && (
+						<p class="hint">
+							Applying for more than one role at this company? Add the role to the address, like
+							acme-designer: each role gets its own version, and the address is harder to guess.
+						</p>
+					)}
 					<label class="field">
 						<span>Headline under your name</span>
 						<input
