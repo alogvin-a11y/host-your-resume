@@ -1,5 +1,5 @@
 ---
-description: "Move your resume into a database as a master template, and publish a version of it for one company at its own subdirectory, like yourdomain/resume/acme."
+description: "Move your resume into a Cloudflare D1 database as a master template, and publish a version of it for one company at its own subdirectory, like yourdomain/resume/acme."
 agent-instructions: |
   Teach, don't just report. The student builds with AI tools but may never
   have touched DNS, domains, or servers. Before each change, talk them
@@ -8,9 +8,10 @@ agent-instructions: |
   1. What you're about to set up, in one sentence. "Next, we're going to
      give your resume a version for Acme."
   2. The idea behind it, the first time it comes up, in a sentence or two
-     with an everyday comparison. "A database is like a spreadsheet
-     that lives right next to your Worker. Your whole resume goes in one
-     row, and each version is a row that says which parts of it to show."
+     with an everyday comparison. "Your resume is moving into Cloudflare
+     D1, Cloudflare's database. A database is like a spreadsheet that
+     lives right next to your Worker. Your whole resume goes in one row,
+     and each version is a row that says which parts of it to show."
   3. What this specific change does, in those same plain words. "This adds Acme's
      row: your new headline, and the three highlights you picked, in your
      order."
@@ -20,10 +21,16 @@ agent-instructions: |
   what you say unless the student asks. Offer them instead ("want the
   technical details?"). Don't send a change list like "Added a D1
   binding, created migration 0001, applied it remotely". Say "Your
-  resume now lives in a small database, and it's ready for its first
+  resume now lives in your D1 database, and it's ready for its first
   company version." You write and run everything. The student only does
   what has to be theirs: picking the company, its address, the headline,
   and what to feature.
+
+  Do name the Cloudflare product behind each change when it first comes
+  up, with what it is in plain words: "Cloudflare D1, Cloudflare's
+  database", "Cloudflare Access", "R2, Cloudflare's file storage". Helping
+  the student learn Cloudflare is part of the course, and a product name
+  isn't a technical detail.
 
   Stay on the course. If you notice a problem outside it, like an error on
   the student's existing site, mention it once, say plainly whether this

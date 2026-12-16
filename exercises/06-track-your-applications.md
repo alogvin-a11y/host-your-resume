@@ -25,6 +25,12 @@ agent-instructions: |
   The student only does what has to be theirs: signing in, adding their
   applications, and pasting in the job descriptions.
 
+  Do name the Cloudflare product behind each change when it first comes
+  up, with what it is in plain words: "Cloudflare D1, Cloudflare's
+  database", "Cloudflare Access", "R2, Cloudflare's file storage". Helping
+  the student learn Cloudflare is part of the course, and a product name
+  isn't a technical detail.
+
   Stay on the course. If you notice a problem outside it, like an error on
   the student's existing site, mention it once, say plainly whether this
   course caused it, and say: "When you're done with this Dev School course,
@@ -126,7 +132,7 @@ By the end, you'll have:
 
 ## How it works
 
-Two new tables go in the database you already have, next to your versions:
+Two new tables go in the D1 database you already have, next to your versions:
 
 ```text
 applications  one row per job: company, title, status, the version you sent,
@@ -1127,7 +1133,7 @@ cf d1 migrations apply <your database id> --local --persist-to .cloudflare/state
 
 ## Record what you added
 
-Nothing new on Cloudflare this time: the tables are in the database you already have. Your agent notes in your project's `AGENTS.md` that the database now holds your tracker and job descriptions too, so deleting it deletes them. If you ever start over, your agent offers to save a copy first.
+Nothing new on Cloudflare this time: the tables are in the D1 database you already have. Your agent notes in your project's `AGENTS.md` that the database now holds your tracker and job descriptions too, so deleting it deletes them. If you ever start over, your agent offers to save a copy first.
 
 ## Try it
 

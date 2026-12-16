@@ -23,7 +23,9 @@ These notes are for agents and people editing the course, not for students.
   before each change, the agent says what it's setting up, explains the idea the first
   time with an everyday comparison ("DNS is the internet's address book"), says what this
   change does in those plain words, then asks for an OK. No record types, IPs, file or
-  setting names unless the student asks. Copy the block from "Claim your domain" into
+  setting names unless the student asks. Do name the Cloudflare product (D1, R2, Access,
+  Browser Run, Workers AI...) when it first comes up: the course is also for learning
+  Cloudflare. Copy the block from "Claim your domain" into
   every new exercise, since a later exercise may run in a fresh session.
 - **Stay on the course.** Problems the agent notices outside the course (an error on the
   student's existing site, say) get mentioned once, with whether the course caused them,

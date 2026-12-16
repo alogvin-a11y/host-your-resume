@@ -25,6 +25,12 @@ agent-instructions: |
   does what has to be theirs: turning on Zero Trust in the dashboard,
   picking the email that can sign in, signing in, and using the page.
 
+  Do name the Cloudflare product behind each change when it first comes
+  up, with what it is in plain words: "Cloudflare D1, Cloudflare's
+  database", "Cloudflare Access", "R2, Cloudflare's file storage". Helping
+  the student learn Cloudflare is part of the course, and a product name
+  isn't a technical detail.
+
   The admin page is where the student edits their own words, in the master
   template. That's theirs: never type into it for them, and never suggest
   rewording. The admin page has one look (the warm "paper" one in the

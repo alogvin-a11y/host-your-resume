@@ -24,6 +24,12 @@ agent-instructions: |
   be theirs: choosing what goes on the page, picking the look, and opening
   the page on their phone.
 
+  Do name the Cloudflare product behind each change when it first comes
+  up, with what it is in plain words: "Cloudflare D1, Cloudflare's
+  database", "Cloudflare Access", "R2, Cloudflare's file storage". Helping
+  the student learn Cloudflare is part of the course, and a product name
+  isn't a technical detail.
+
   Stay on the course. If you notice a problem outside it, like an error on
   the student's existing site, mention it once, say plainly whether this
   course caused it, and say: "When you're done with this Dev School course,
