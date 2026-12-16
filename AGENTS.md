@@ -57,12 +57,28 @@ One Worker (Hono with JSX, scaffolded with `cf init`), stable across exercises:
 
 | Path | Added in | What it is |
 | --- | --- | --- |
-| `/resume` | publish-your-resume | The base resume, rendered from `resume.json` |
-| `/resume/<company>` | tailor-it-per-company | A tailored version, stored in D1 |
-| `/admin` | build-your-admin-page | Behind Cloudflare Access: versions, on/off toggle, editing |
+| `/resume` | publish-your-resume | The main resume. Rendered from `resume.json` in publish-your-resume; from tailor-it-per-company on, a version in D1 like the others |
+| `/resume/<company>` | tailor-it-per-company | A tailored version: a row in D1 that picks from the master template by ID |
+| `/admin` | build-your-admin-page | Behind Cloudflare Access: versions (pick, order, on/off), master template editor. "Paper" look; JS on top of plain forms that work without it |
 | `/resume.pdf`, `/resume/<company>.pdf` | export-a-pdf | Printed by Browser Run from the page's own HTML, kept in R2 under a fingerprint of that HTML |
 | `/admin/applications` | track-your-applications | Tracker, saved job descriptions, view counts (D1 `applications` and `views`) |
 | `/admin/applications/<id>/draft` | ai-enable-your-resume | Workers AI draft, shown in the version form for review; nothing saved until the student saves |
+
+### Data model (from tailor-it-per-company)
+
+- `master`: one row (`id = 1`), the whole resume as a JSON document, with a short
+  random ID on every entry and bullet. Imported once from `resume.json` by
+  `scripts/import-resume.ts`; after that `resume.json` is only the tests' sample.
+  Never shown on its own.
+- `versions`: one row per version, keyed by `subdirectory`. The main resume is the
+  row with subdirectory `''`. `layout` is JSON, `{ section, entries: { id, bullets? }[] }[]`,
+  listing what to show in order; anything not listed is hidden, and an unknown ID is
+  skipped, so a version can only show the student's own words. `known` holds the IDs
+  present at the last save; anything newer gets a "New" badge in the admin page.
+- `applications.subdirectory` and `views.subdirectory`: `''` for the main resume,
+  NULL on an application for "no version yet".
+- The student may edit their wording in the master template on the admin page. The
+  "presentation, not content" rule limits the agent and the AI, not the student.
 
 ## Before changing an exercise
 
