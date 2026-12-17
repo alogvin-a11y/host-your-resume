@@ -16,7 +16,8 @@ agent-instructions: |
      instead of waiting for a new one."
   3. What this specific change does, in those same plain words. "This
      files each PDF under a fingerprint of its page. Change one word on
-     the page and the fingerprint changes, so a fresh PDF gets made."
+     the page and the fingerprint changes, so a fresh PDF gets made the
+     next time someone asks for it. Saving never has to print anything."
   4. Then ask for their OK, and wait for it.
 
   Leave record types, IP addresses, file names, and setting names out of
@@ -95,10 +96,20 @@ agent-instructions: |
   that the R2 subscription is account-wide and starting over leaves it in
   place.
 
-  Predict, then try: once the PDFs work, ask "If you change a highlight on
-  your company's version in the admin page and download its PDF again, do
-  you think you'll get the old PDF or a new one?" and wait. Then have them
-  try it. (A new one: the page changed, so its fingerprint did.)
+  Say this up front, when you introduce the PDFs, before building
+  anything: nothing is printed when the student saves. A PDF is made on
+  demand, the first time someone opens it after the page changed, and
+  then kept for everyone after. So there's no "regenerate" step, no PDF
+  that can go out of date, and no printing for versions nobody opens.
+  Students often expect saving to rebuild the PDF; tell them before they
+  guess, and call it out as the modern way this is built.
+
+  Predict, then try: once the PDFs work, ask "You reword a bullet in your
+  master template, and three of your versions show it. How many PDFs get
+  printed the moment you press Save?" and wait. (None. Each version's PDF
+  is printed the next time someone opens it, one each, and only for the
+  ones that get opened.) Then have them change their company's version in
+  the admin page and download its PDF again, and see the new one.
 
   Scenario question, after the try-it: "Say a recruiter downloads your Acme
   PDF, and next week you switch Acme off. What happens to the link, and to
@@ -155,6 +166,8 @@ Two Cloudflare products do the work:
 
 - [Browser Run](https://developers.cloudflare.com/browser-run/) is a web browser that Cloudflare runs for your Worker. Your Worker hands it the page and asks for a PDF, the way you'd use your own browser's print menu. It uses the print styles your page already has from "Publish your resume": light colors, no buttons.
 - [R2](https://developers.cloudflare.com/r2/) stores files. Each PDF is filed there under a fingerprint of its page. The same page always has the same fingerprint, and any change, even one letter, gives it a new one. So an unchanged page is printed once and then sent from R2, and a changed page always gets a fresh PDF.
+
+Notice what's missing: there's no "update my PDFs" step. Saving a change on your admin page doesn't print anything. Your PDFs are made on demand: the next time anyone opens a PDF, your Worker sees its page has a new fingerprint, prints it once, and files it for everyone after. A recruiter can never download an out-of-date PDF, and a version nobody opens is never printed at all.
 
 Both have free allowances that cover this many times over. Workers Free includes 10 minutes of Browser Run time a day, and a resume takes a few seconds to print.
 
