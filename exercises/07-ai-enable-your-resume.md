@@ -130,6 +130,14 @@ agent-instructions: |
   COURSE.md's "Starting over" describes. Never delete the domain, and
   only turn off its auto-renew if they ask
   (`cf registrar registrations update <domain> --no-auto-renew`).
+
+  Last, point them to "Keep building: prompts to try" and suggest two or
+  three that fit what they've told you about their search. These are
+  outside the course: don't start one unless they ask. If they do, any
+  new Cloudflare resource still goes on the `AGENTS.md` list. The
+  course's rules for the course's own features (the AI never writes their
+  experience) don't bind these, but when a prompt asks for advice on their
+  resume, give advice and let them write any wording themselves.
 ---
 
 # AI-enable your resume
@@ -1621,14 +1629,6 @@ Your agent adds a test application for a job that wants things you don't have: a
 
 Don't save it. Your agent deletes the test application afterwards.
 
-## Where to go next
-
-You've finished the course. A few ideas that build on what you have, all still about presenting your resume:
-
-- **Know which version brought an email.** Email Routing can [forward subaddresses](https://developers.cloudflare.com/email-service/configuration/email-routing-addresses/#subaddressing) like `jobs+acme@yourdomain` to the same inbox. Show each company's address on its version, and you'll know where a message came from.
-- **Use your own font in the PDFs.** Browser Run can load [custom fonts](https://developers.cloudflare.com/browser-run/features/custom-fonts/).
-- **Watch and cap your AI use.** [AI Gateway](https://developers.cloudflare.com/ai-gateway/) sits between your Worker and Workers AI, with logs and rate limits.
-
 ## Clean up
 
 Most of what you built costs nothing while it sits there: Workers, D1, R2, Browser Run, Workers AI, Access, and Email Routing all stay inside their free allowances for one person's job search. The one thing that keeps costing money is your domain, if you bought one, when it renews each year.
@@ -1645,3 +1645,36 @@ When your search is over, you have a few choices, and your agent can help with e
 - **Draft a version** fills in the version form from the job description, and nothing changes until you save.
 - The version you saved from a draft is at `yourdomain/resume/<company>`, uses only highlights and skills from your master template, word for word, and is linked to its application.
 - In the test, anything the AI borrowed from the posting was flagged for you to check.
+
+## Keep building: prompts to try
+
+You've finished the course. Everything below is outside it: ideas to play with, written as prompts you can paste into your agent from your project folder. They aren't part of the course's checks, so expect to try things and adjust. Before your agent adds anything new to your Cloudflare account, ask it to say what and to add it to the list in your project's `AGENTS.md`, so "Start over" and clean-up still know about it.
+
+**Your applications**
+
+- "When I paste a job posting's link into a new application, fetch the page with Browser Run, pull out the company, job title, and job description, and fill in the rest of the form for me to check before I save. If a site blocks it or needs a sign-in, tell me so I can paste it myself."
+- "Add a follow-up date to each application, and show the ones due this week at the top of my tracker."
+- "Add a Download as CSV button to my tracker, so I can keep a copy in a spreadsheet."
+- "Look at every job description saved in my tracker. Show me which skills and requirements come up most often, and which of my highlights speak to each, as a new page in my admin."
+
+**A second opinion on your resume**
+
+- "Act as a hiring manager for [role]. Read my resume at [yourdomain]/resume and the job description I saved for [company] in my tracker. Recommend changes: what to lead with, what to cut, and what seems missing. Don't write new wording for me, and don't suggest claiming anything I haven't done. I'll decide and make the changes myself."
+- "Compare my [company] version with its job description, and tell me which of my highlights a recruiter would skip and why."
+
+**Your links and views**
+
+- "Let me set a date on a version when it switches itself off, using a Cron Trigger, so old links stop working on their own."
+- "Show a small chart of views per day for each version on my admin page."
+- "Give each version a link preview image with my name and its headline, made with Browser Run, so it looks good when I paste the link into LinkedIn or Slack."
+- "Use Email Routing to forward subaddresses like jobs+acme@[yourdomain] to my inbox, and show each company's address on its version, so I know which version brought an email." ([Subaddressing](https://developers.cloudflare.com/email-service/configuration/email-routing-addresses/#subaddressing))
+
+**How it looks**
+
+- "Make a new theme for my resume using [company]'s brand colors, and let me pick it for that company's version."
+- "Use my own font in the PDFs." (Browser Run can load [custom fonts](https://developers.cloudflare.com/browser-run/features/custom-fonts/).)
+- "Add a QR code to each version's PDF that links to its live page."
+
+**Your AI use**
+
+- "Put AI Gateway between my Worker and Workers AI, so I can see each draft's request and set a rate limit." ([AI Gateway](https://developers.cloudflare.com/ai-gateway/))
