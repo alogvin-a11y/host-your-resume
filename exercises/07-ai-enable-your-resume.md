@@ -999,6 +999,7 @@ import { csrf } from "hono/csrf";
 import {
 	asVersion,
 	createVersion,
+	deleteVersion,
 	type Form,
 	getVersion,
 	layoutFromForm,
@@ -1014,6 +1015,7 @@ import {
 import { linkVersion } from "./applications.ts";
 import { MasterForm } from "./MasterForm.tsx";
 import type { Master } from "./master.ts";
+import { pdfFolder, removePdfs } from "./pdf.ts";
 import { ResumePage } from "./ResumePage.tsx";
 import { isThemeName } from "./themes.ts";
 import { VersionForm } from "./VersionForm.tsx";
@@ -1173,6 +1175,22 @@ admin.post("/main/live", (c) => switchLive(c, MAIN));
 admin.get("/versions/:subdirectory", (c) => editForm(c, c.req.param("subdirectory")));
 admin.post("/versions/:subdirectory", (c) => saveEdit(c, c.req.param("subdirectory")));
 admin.post("/versions/:subdirectory/live", (c) => switchLive(c, c.req.param("subdirectory")));
+
+// Deletes a company's version for good, and its PDFs, once you've ticked the
+// box to say so. Your main resume has no delete: switch it off instead.
+admin.post("/versions/:subdirectory/delete", async (c) => {
+	const version = await getVersion(c.req.param("subdirectory"));
+	if (!version || version.subdirectory === MAIN) {
+		return c.text("There's no version at that address.", 404);
+	}
+	if (text(await parse(c), "confirm", 1) !== "1") {
+		const error = "Tick “Yes, delete it” to delete this version.";
+		return c.html(<VersionForm master={c.var.master} version={version} error={error} />, 400);
+	}
+	await deleteVersion(version.subdirectory);
+	await removePdfs(pdfFolder(version.subdirectory));
+	return c.redirect("/admin", 303);
+});
 
 // The preview: the version form as it is right now, as a page. Nothing is saved.
 admin.post("/preview", async (c) => {
@@ -1618,7 +1636,7 @@ Most of what you built costs nothing while it sits there: Workers, D1, R2, Brows
 When your search is over, you have a few choices, and your agent can help with each:
 
 - **Leave it all as it is.** Your resume stays at your address for the next time.
-- **Turn things off.** Switch versions off in your admin page. Your agent can remove the email forwarding rule, so the address stops working.
+- **Turn things off.** Switch versions off in your admin page, or delete the ones you no longer need. Your agent can remove the email forwarding rule, so the address stops working.
 - **Remove what the course created.** Your agent shows you the list in your project's `AGENTS.md` and removes what you choose, the same way as "Starting over". It offers to save a copy of your tracker first.
 - **Let the domain go.** Your agent can turn off auto-renew, and the domain stays yours until the end of the year you paid for. It never deletes a domain.
 

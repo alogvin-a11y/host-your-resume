@@ -271,7 +271,7 @@ export async function viewCounts(): Promise<Map<string, ViewCount>> {
 import { type Context, Hono } from "hono";
 import { admin } from "./admin.tsx";
 import { NotFoundPage } from "./NotFoundPage.tsx";
-import { pdfHeaders, pdfOf } from "./pdf.ts";
+import { pdfFolder, pdfHeaders, pdfOf } from "./pdf.ts";
 import { ResumePage } from "./ResumePage.tsx";
 import { isThemeName } from "./themes.ts";
 import { findLiveVersion, getMaster, MAIN, SUBDIRECTORY, tailor } from "./versions.ts";
@@ -316,9 +316,8 @@ async function sendPdf(c: Context, subdirectory: string) {
 	const page = await pageOf(subdirectory);
 	if (!page) return c.html(<NotFoundPage />, 404);
 	c.executionCtx.waitUntil(recordView(c, subdirectory, "pdf"));
-	const folder = subdirectory === MAIN ? "resume" : `resume/${subdirectory}`;
 	try {
-		const pdf = await pdfOf(folder, page.html, (p) => c.executionCtx.waitUntil(p));
+		const pdf = await pdfOf(pdfFolder(subdirectory), page.html, (p) => c.executionCtx.waitUntil(p));
 		return c.body(pdf, 200, pdfHeaders(page.name));
 	} catch (error) {
 		console.error("Couldn't make the PDF:", error);
@@ -915,9 +914,36 @@ export function VersionList({
 							</div>
 ```
 
+Deleting a version, which you added in "Build your admin page", now deletes its view counts too, so a new version at the same address starts from zero. Applications you sent it with stay in your tracker, with no version. In `src/adminData.ts`:
+
+```ts
+// Deletes a company's version for good, and its view counts. Applications you
+// sent it with show no version. Your main resume is never deleted.
+export async function deleteVersion(subdirectory: string): Promise<void> {
+	if (subdirectory === MAIN) return;
+	await env.DB.batch([
+		env.DB.prepare("DELETE FROM versions WHERE subdirectory = ?").bind(subdirectory),
+		env.DB.prepare("DELETE FROM views WHERE subdirectory = ?").bind(subdirectory),
+		env.DB.prepare("UPDATE applications SET subdirectory = NULL WHERE subdirectory = ?").bind(
+			subdirectory,
+		),
+	]);
+}
+```
+
+And in `src/VersionForm.tsx`, the delete box says so:
+
+```tsx
+					<p class="hint">
+						Removes {version.company}'s version, its link, and its view counts for good.
+						Applications you sent it with will show no version. Your master template isn't touched.
+						To hide it for now and keep it, switch it off instead.
+					</p>
+```
+
 ## Test it
 
-The tests check that the tracker is behind the sign-in, that it saves the job description exactly as pasted, that it can record your main resume or no version at all, and that it turns away a form that doesn't fit. For views, they check that someone opening a version counts, your main resume included, and that you, link previews, scripts, versions that are off, and quick "does this link work?" checks don't. The last test checks that the views table has no column for who visited:
+The tests check that the tracker is behind the sign-in, that it saves the job description exactly as pasted, that it can record your main resume or no version at all, that an application stays when you delete its version, and that it turns away a form that doesn't fit. For views, they check that someone opening a version counts, your main resume included, and that you, link previews, scripts, versions that are off, and quick "does this link work?" checks don't. The last test checks that the views table has no column for who visited:
 
 ```ts title="test/tracker.test.ts"
 import { createExecutionContext, waitOnExecutionContext } from "cloudflare:test";
@@ -1036,6 +1062,15 @@ describe("the tracker", () => {
 		await post(`/admin/applications/${id}`, { ...acmeJob, status: "interviewing" });
 		const html = await (await signedIn(`/admin/applications/${id}`)).text();
 		expect(html).toContain('value="interviewing" selected');
+	});
+
+	it("keeps an application when you delete its version, with no version", async () => {
+		await post("/admin/applications", acmeJob);
+		await visit("/resume/acme");
+		await post("/admin/versions/acme/delete", { confirm: "1" });
+		const row = await env.DB.prepare("SELECT subdirectory FROM applications").first<Application>();
+		expect(row?.subdirectory).toBeNull();
+		expect(await viewCount("acme")).toBe(0);
 	});
 
 	it("shows what you pasted as text, not as page code", async () => {

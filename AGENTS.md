@@ -63,7 +63,7 @@ One Worker (Hono with JSX, scaffolded with `cf init`), stable across exercises:
 | --- | --- | --- |
 | `/resume` | publish-your-resume | The main resume. Rendered from `resume.json` in publish-your-resume; from tailor-it-per-company on, a version in D1 like the others |
 | `/resume/<company>` | tailor-it-per-company | A tailored version: a row in D1 that picks from the master template by ID |
-| `/admin` | build-your-admin-page | Behind Cloudflare Access: versions (pick, order, on/off), master template editor. "Paper" look; JS on top of plain forms that work without it |
+| `/admin` | build-your-admin-page | Behind Cloudflare Access: versions (pick, order, on/off, delete; the main resume can only be switched off), master template editor. "Paper" look; JS on top of plain forms that work without it |
 | `/resume.pdf`, `/resume/<company>.pdf` | export-a-pdf | Printed by Browser Run from the page's own HTML, kept in R2 under a fingerprint of that HTML |
 | `/admin/applications` | track-your-applications | Tracker, saved job descriptions, view counts (D1 `applications` and `views`) |
 | `/admin/applications/<id>/draft` | ai-enable-your-resume | Workers AI draft, shown in the version form for review; nothing saved until the student saves |

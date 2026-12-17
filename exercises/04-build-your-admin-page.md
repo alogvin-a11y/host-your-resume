@@ -1,5 +1,5 @@
 ---
-description: "Add a private admin page, locked with Cloudflare Access, where you switch versions on and off, pick and order what each one shows with a live preview, and edit your master template."
+description: "Add a private admin page, locked with Cloudflare Access, where you switch versions on and off or delete them, pick and order what each one shows with a live preview, and edit your master template."
 agent-instructions: |
   Teach, don't just report. The student builds with AI tools but may never
   have touched DNS, domains, or servers. Before each change, talk them
@@ -94,6 +94,12 @@ agent-instructions: |
   all show "Not found". Mention it once, so the student knows they can
   share only company versions, and suggest leaving it on otherwise.
 
+  Company versions can also be deleted, from the bottom of their page,
+  after ticking "Yes, delete it". The main resume has no delete, only its
+  switch. Deleting is the student's to do on the page; don't delete a
+  version for them, and when they're unsure, suggest switching it off
+  instead, since that can be undone.
+
   Why both locks: Access only guards the hostnames in the app. Version
   preview addresses (`<version>-<worker>.<subdomain>.workers.dev`) aren't
   among them, and a request there reaches the Worker with no sign-in.
@@ -137,6 +143,7 @@ agent-instructions: |
   Then, in their company's version, they move a highlight up, open the
   preview, save, and reload the link. Then, in the master template, they
   reword one bullet in their own words, save, and reload the link again.
+  Last, they add a throwaway version (company "Test"), then delete it.
 
   Completion waits on "Check it works". Confirm the deployed version is the
   one serving (`cf workers deployments list --worker <name> --per-page 1`
@@ -148,7 +155,8 @@ agent-instructions: |
   returns 404 and `cf d1 query <database id> --sql "SELECT subdirectory,
   live FROM versions"` shows it with `live` 0, so it's still there. They
   turn it back on: confirm 200. Then confirm their new order and their
-  reworded bullet show on the version's page. Don't take the student's
+  reworded bullet show on the version's page, and that the test version
+  is gone: no `test` row in `versions`, and `/resume/test` returns 404. Don't take the student's
   word for it.
 
   Then move on to "Export a PDF".
@@ -158,7 +166,7 @@ agent-instructions: |
 
 So far, your agent has added each company's version for you, with a database command. In this exercise you'll get your own page at `yourdomain/admin`. Only you can open it, and it has three parts:
 
-- **Versions**: your main resume and each company's version, with an on/off switch for each.
+- **Versions**: your main resume and each company's version, with an on/off switch for each. A company's version you no longer need can be deleted.
 - **The version editor**: tick what a version shows and drag things into the order you want, with a live preview of the page.
 - **The master template**: your whole resume, where you change your own wording. Reword a bullet once and every version that shows it changes with it.
 
@@ -292,7 +300,7 @@ The admin page is a handful of new files and one new line in `src/index.tsx`. It
 import { env } from "cloudflare:workers";
 import { type Bullet, idsIn, type Layout, type Master, newId } from "./master.ts";
 import { type Section, SECTIONS } from "./resume.ts";
-import { parseJson, type Version } from "./versions.ts";
+import { MAIN, parseJson, type Version } from "./versions.ts";
 
 // ---- Versions ----
 
@@ -318,6 +326,12 @@ export async function setLive(subdirectory: string, live: boolean): Promise<void
 	)
 		.bind(live ? 1 : 0, subdirectory)
 		.run();
+}
+
+// Deletes a company's version for good. Your main resume is never deleted.
+export async function deleteVersion(subdirectory: string): Promise<void> {
+	if (subdirectory === MAIN) return;
+	await env.DB.prepare("DELETE FROM versions WHERE subdirectory = ?").bind(subdirectory).run();
 }
 
 // What the version form saves. Empty text means "use the master template's".
@@ -809,6 +823,11 @@ ol { list-style: none; margin: 0; padding: 0; }
 .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
 .btn.ghost { background: transparent; }
 .btn.small { padding: 5px 10px; font-size: 13px; }
+.btn.danger { background: var(--danger); border-color: var(--danger); color: #fff; }
+.card.delete { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin-top: 28px; }
+.card.delete h2 { width: 100%; font-size: 17px; }
+.card.delete .hint { width: 100%; margin: 0; }
+.confirm { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 /* A switch is a checkbox (or, on the versions list, a button) dressed up. */
@@ -1415,6 +1434,22 @@ export function VersionForm({
 				</ol>
 			</form>
 
+			{version && !isMain && (
+				<form method="post" action={`${editPathOf(version)}/delete`} class="card delete">
+					<h2>Delete this version</h2>
+					<p class="hint">
+						Removes {version.company}'s version and its link for good. Your master template isn't
+						touched. To hide it for now and keep it, switch it off instead.
+					</p>
+					<label class="confirm">
+						<input type="checkbox" name="confirm" value="1" required /> Yes, delete it
+					</label>
+					<button type="submit" class="btn danger">
+						Delete version
+					</button>
+				</form>
+			)}
+
 			<div class="drawer" id="preview">
 				<div class="scrim" data-close></div>
 				<aside class="preview">
@@ -1662,6 +1697,7 @@ import { csrf } from "hono/csrf";
 import {
 	asVersion,
 	createVersion,
+	deleteVersion,
 	type Form,
 	getVersion,
 	layoutFromForm,
@@ -1804,6 +1840,21 @@ admin.get("/versions/:subdirectory", (c) => editForm(c, c.req.param("subdirector
 admin.post("/versions/:subdirectory", (c) => saveEdit(c, c.req.param("subdirectory")));
 admin.post("/versions/:subdirectory/live", (c) => switchLive(c, c.req.param("subdirectory")));
 
+// Deletes a company's version for good, once you've ticked the box to say so.
+// Your main resume has no delete: switch it off instead.
+admin.post("/versions/:subdirectory/delete", async (c) => {
+	const version = await getVersion(c.req.param("subdirectory"));
+	if (!version || version.subdirectory === MAIN) {
+		return c.text("There's no version at that address.", 404);
+	}
+	if (text(await parse(c), "confirm", 1) !== "1") {
+		const error = "Tick “Yes, delete it” to delete this version.";
+		return c.html(<VersionForm master={c.var.master} version={version} error={error} />, 400);
+	}
+	await deleteVersion(version.subdirectory);
+	return c.redirect("/admin", 303);
+});
+
 // The preview: the version form as it is right now, as a page. Nothing is saved.
 admin.post("/preview", async (c) => {
 	const master = c.var.master;
@@ -1830,7 +1881,7 @@ admin.post("/master", async (c) => {
 });
 ```
 
-Your versions can't be deleted from here. Turning one off hides it from everyone and keeps it, so you can turn it back on later. To delete one for good, ask your agent.
+There are two ways to take a version down. Turning it off hides it from everyone and keeps it, so you can turn it back on later. Deleting it, at the bottom of its page, removes it for good: you tick "Yes, delete it" first, so one stray click can't do it. Your main resume can only be turned off, never deleted. Either way, your master template isn't touched.
 
 `src/index.tsx` gets one new line, for the admin page. Everything else stays the same:
 
@@ -1891,7 +1942,7 @@ export default app;
 
 ## Test it
 
-The tests check both sides. Without Access, every admin address is refused, including a made-up Access header and other spellings of `/admin`. Signed in, the switch hides a version and keeps it, a form from another website is refused, versions save only what's in your master template and in your order, the preview saves nothing, and a reworded bullet shows everywhere while a new one stays hidden until you pick it:
+The tests check both sides. Without Access, every admin address is refused, including a made-up Access header and other spellings of `/admin`. Signed in, the switch hides a version and keeps it, deleting a version only works once you've ticked the box and never deletes your main resume, a form from another website is refused, versions save only what's in your master template and in your order, the preview saves nothing, and a reworded bullet shows everywhere while a new one stays hidden until you pick it:
 
 ```ts title="test/admin.test.ts"
 import { createExecutionContext } from "cloudflare:test";
@@ -2014,6 +2065,20 @@ describe("signed in", () => {
 		expect((await exports.default.fetch(`${site}/resume`)).status).toBe(404);
 		await post("/admin/main/live", { live: "1" });
 		expect((await exports.default.fetch(`${site}/resume`)).status).toBe(200);
+	});
+
+	it("deletes a company's version once you tick the box, never your main resume", async () => {
+		await addAcme();
+		expect((await post("/admin/versions/acme/delete", {})).status).toBe(400);
+		expect(await getRow("acme")).not.toBeNull();
+
+		expect((await post("/admin/versions/acme/delete", { confirm: "1" })).status).toBe(303);
+		expect(await getRow("acme")).toBeNull();
+		expect((await exports.default.fetch(`${site}/resume/acme`)).status).toBe(404);
+
+		expect((await post("/admin/main/delete", { confirm: "1" })).status).toBe(404);
+		expect((await post("/admin/versions//delete", { confirm: "1" })).status).toBe(404);
+		expect(await getRow("")).not.toBeNull();
 	});
 
 	it("refuses a form sent from another website", async () => {
@@ -2195,6 +2260,7 @@ Your agent adds the Access application (its name and ID) to the list of Cloudfla
 - Turn your company's version off. Open its link in the private window, then turn it back on.
 - Edit your company's version: move a highlight up, press Preview, then Save, and reload the version's link.
 - In the master template, reword one of your bullets, save, and reload the version's link again.
+- Add a version for a made-up company called "Test", then delete it from the bottom of its page.
 
 ## Check it works
 
@@ -2203,3 +2269,4 @@ Your agent adds the Access application (its name and ID) to the list of Cloudfla
 - A version you turn off shows "Not found" to everyone and is still in your list. Turned back on, its link works again.
 - What you pick and reorder in a version shows on its page.
 - A bullet you reword in the master template changes in every version that shows it.
+- A version you delete is gone from your list, and its link shows "Not found".

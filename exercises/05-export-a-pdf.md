@@ -213,6 +213,7 @@ The bucket is private: nobody can open it directly. A PDF only leaves it through
 
 ```ts title="src/pdf.ts"
 import { env } from "cloudflare:workers";
+import { MAIN } from "./versions.ts";
 
 // The paper size of every PDF: "letter" in the US and Canada, "a4" most other places.
 const PAPER = "letter";
@@ -227,9 +228,14 @@ async function fingerprint(html: string): Promise<string> {
 		.join("");
 }
 
-// The PDF of a page. `folder` is where its PDFs are kept in R2: "resume" for
-// /resume, "resume/acme" for /resume/acme. Each PDF is saved under the page's
-// fingerprint, so a page that hasn't changed is never printed twice, and a page
+// Where a version's PDFs are kept in R2: "resume" for your main resume,
+// "resume/acme" for /resume/acme.
+export function pdfFolder(subdirectory: string): string {
+	return subdirectory === MAIN ? "resume" : `resume/${subdirectory}`;
+}
+
+// The PDF of a page, kept in its version's folder. Each PDF is saved under the
+// page's fingerprint, so a page that hasn't changed is never printed twice, and a page
 // that has changed always gets a new PDF.
 export async function pdfOf(
 	folder: string,
@@ -250,11 +256,12 @@ export async function pdfOf(
 	const pdf = await response.arrayBuffer();
 	await env.PDFS.put(key, pdf, { httpMetadata: { contentType: "application/pdf" } });
 	// Afterwards, remove this page's older PDFs, so R2 keeps one per page.
-	waitUntil(removeOlder(folder, key));
+	waitUntil(removePdfs(folder, key));
 	return pdf;
 }
 
-async function removeOlder(folder: string, keep: string): Promise<void> {
+// Removes a folder's PDFs, except `keep`. Deleting a version removes them all.
+export async function removePdfs(folder: string, keep?: string): Promise<void> {
 	// The "/" keeps this to the folder itself: "resume/" lists only /resume's
 	// PDFs, not the ones in "resume/acme/".
 	const { objects } = await env.PDFS.list({ prefix: `${folder}/`, delimiter: "/" });
@@ -338,7 +345,7 @@ On the admin page, each version gets a PDF button next to Open:
 import { type Context, Hono } from "hono";
 import { admin } from "./admin.tsx";
 import { NotFoundPage } from "./NotFoundPage.tsx";
-import { pdfHeaders, pdfOf } from "./pdf.ts";
+import { pdfFolder, pdfHeaders, pdfOf } from "./pdf.ts";
 import { ResumePage } from "./ResumePage.tsx";
 import { isThemeName } from "./themes.ts";
 import { findLiveVersion, getMaster, MAIN, SUBDIRECTORY, tailor } from "./versions.ts";
@@ -379,9 +386,8 @@ async function show(c: Context, subdirectory: string, theme?: string) {
 async function sendPdf(c: Context, subdirectory: string) {
 	const page = await pageOf(subdirectory);
 	if (!page) return c.html(<NotFoundPage />, 404);
-	const folder = subdirectory === MAIN ? "resume" : `resume/${subdirectory}`;
 	try {
-		const pdf = await pdfOf(folder, page.html, (p) => c.executionCtx.waitUntil(p));
+		const pdf = await pdfOf(pdfFolder(subdirectory), page.html, (p) => c.executionCtx.waitUntil(p));
 		return c.body(pdf, 200, pdfHeaders(page.name));
 	} catch (error) {
 		console.error("Couldn't make the PDF:", error);
@@ -426,9 +432,23 @@ export default app;
 
 The PDF route comes before the page route, so `/resume/acme.pdf` is a PDF and not a company called "acme.pdf". Every PDF gets the same "don't list this" header as the pages.
 
+When you delete a version on the admin page, its PDFs go too. In `src/admin.tsx`, one new import:
+
+```tsx
+import { pdfFolder, removePdfs } from "./pdf.ts";
+```
+
+And the delete route empties the version's folder in R2 after deleting the version:
+
+```tsx
+	await deleteVersion(version.subdirectory);
+	await removePdfs(pdfFolder(version.subdirectory));
+	return c.redirect("/admin", 303);
+```
+
 ## Test it
 
-The tests use a stand-in for Browser Run, so they run in a moment and don't use your browser time. They check that a PDF is printed from exactly the page's HTML, printed once and then kept, printed again when its version changes, never made for a version that's off, and that visitors get a clear message when Browser Run can't print:
+The tests use a stand-in for Browser Run, so they run in a moment and don't use your browser time. They check that a PDF is printed from exactly the page's HTML, printed once and then kept, printed again when its version changes, never made for a version that's off, removed along with a deleted version, and that visitors get a clear message when Browser Run can't print:
 
 ```ts title="test/pdf.test.ts"
 import { createExecutionContext, waitOnExecutionContext } from "cloudflare:test";
@@ -518,6 +538,23 @@ it("has no PDF for a version that's off or doesn't exist", async () => {
 	}
 	// Only the one PDF printed while it was on.
 	expect(printed).toHaveLength(1);
+});
+
+it("removes a version's PDFs when you delete it, and only that version's", async () => {
+	await get("/resume.pdf");
+	await get("/resume/acme.pdf");
+	const ctx = createExecutionContext();
+	Object.defineProperty(ctx, "access", {
+		value: { aud: env.ADMIN_AUD, getIdentity: async () => ({ email: "you@example.com" }) },
+	});
+	const request = new Request("https://example.com/admin/versions/acme/delete", {
+		method: "POST",
+		headers: { Origin: "https://example.com", "Content-Type": "application/x-www-form-urlencoded" },
+		body: "confirm=1",
+	});
+	expect((await app.fetch(request, env, ctx)).status).toBe(303);
+	const { objects } = await env.PDFS.list();
+	expect(objects.map((o) => o.key)).toEqual([expect.stringMatching(/^resume\/[0-9a-f]+\.pdf$/)]);
 });
 
 it("says so when Browser Run can't make the PDF", async () => {
