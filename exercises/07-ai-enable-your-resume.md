@@ -1671,6 +1671,7 @@ You've finished the course. Everything below is outside it: ideas to play with, 
 
 **How it looks**
 
+- Browse the community themes at [jsonresume.org/themes](https://jsonresume.org/themes) and note two or three you like, then: "Add the JSON Resume themes [theme], [theme], and [theme] from jsonresume.org to my resume, as choices in the theme list on my admin page next to my own. Install each one's npm package and render each version with it from the same data my pages use. Keep my pages hidden from search engines and my PDF link working, and check each theme's PDF still prints well. Tell me if a theme doesn't run in my Worker, loads anything from another site, or ignores the section order I set." (Your resume already uses the JSON Resume format, so its themes can read it. Each theme draws the whole page its own way, so your section order may not carry over, and many load their fonts from Google. Most are under the MIT license.)
 - "Make a new theme for my resume using [company]'s brand colors, and let me pick it for that company's version."
 - "Use my own font in the PDFs." (Browser Run can load [custom fonts](https://developers.cloudflare.com/browser-run/features/custom-fonts/).)
 - "Add a QR code to each version's PDF that links to its live page."
