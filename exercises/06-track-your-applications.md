@@ -42,7 +42,8 @@ agent-instructions: |
   after `/resume/`, never "slug".
 
   Choices that are the student's, asked one at a time and waited for:
-  - Their first application: suggest the company they made a version for.
+  - Their first application: suggest the company they made a version for,
+    or another from the interview.
     They add it themselves on the admin page (it's using the page, not
     code), with the job title, the version they sent, and the job
     description pasted in from the posting.

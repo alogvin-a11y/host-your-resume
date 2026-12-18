@@ -41,6 +41,11 @@ agent-instructions: |
   Pick the body's path:
 
   - No domain, wants one: "Pick a domain", then "Buy it yourself".
+  - Bought one in "Publish a website": skip picking and buying (say so in
+    a sentence), go to "Set up the project", and in "Put it on your
+    domain" treat their site as the website already on the domain. Their
+    site is likely a Worker's custom domain: use routes on that hostname
+    (see below), and never deploy a custom domain onto it.
   - Domain on Cloudflare: skip to "Set up the project".
   - Domain elsewhere: "Or bring the domain you have".
   - Not now: skip the domain and email sections, and explain them in a few

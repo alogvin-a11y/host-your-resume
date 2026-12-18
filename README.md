@@ -72,3 +72,7 @@ npx @agentschools/course-spec@latest lint
 ```
 
 Written by Alex Logvin.
+
+## License
+
+[MIT](LICENSE), the same license as [Cloudflare Dev School](https://github.com/agentschools/cfdev.school).

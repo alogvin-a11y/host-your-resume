@@ -40,9 +40,11 @@ These notes are for agents and people editing the course, not for students.
 - **The student never types or copy-pastes code** unless it's truly necessary. The agent
   writes and runs everything. The few things only the student can do (buying a domain,
   clicking a verification email, signing in) are called out as theirs.
-- **No links to other Dev School courses.** Agent setup stays as the prerequisite
-  (that's where students install `cf`), but no exercise references or shortens for
-  any other course.
+- **Other Dev School courses.** Agent setup stays as the prerequisite (that's where
+  students install `cf`). The one other course named is "Publish a website", in the
+  interview's domain question and "Claim your domain": a student who bought a domain
+  there skips picking and buying, and their site (a Worker on a custom domain) is
+  treated as the website already on the domain. Don't link or shorten for any other.
 - **Email Routing only.** Sending email is out of scope.
 - **Subdirectories are the company name by default** (`/resume/acme`), not random.
   When suggesting one, the agent also offers company-plus-role (`/resume/acme-designer`)

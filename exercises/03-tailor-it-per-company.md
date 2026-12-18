@@ -47,7 +47,8 @@ agent-instructions: |
   the student IDs; talk about "your second Acme highlight", not `3f9a1c2e`.
 
   Choices that are the student's, asked one at a time and waited for:
-  - The first company. Suggest one they're actually applying to.
+  - The first company. Suggest one they named in the interview, or
+    another they're actually applying to.
   - Its subdirectory. Default to the company name made into an address
     (`toSubdirectory`: "Acme Analytics" becomes `acme-analytics`). They can
     shorten it (`acme`). When you suggest it, also say: if they might apply

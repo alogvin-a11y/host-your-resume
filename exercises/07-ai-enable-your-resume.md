@@ -54,7 +54,7 @@ agent-instructions: |
 
   Choices that are the student's, asked one at a time and waited for:
   - Which application to draft for first: one with a saved job
-    description. If the application already has a company's version,
+    description, ideally a company from the interview. If the application already has a company's version,
     say that saving the draft replaces what that version shows now, and
     offer an application with no version instead.
   - What to keep, change, or remove in the draft, and whether to save it.

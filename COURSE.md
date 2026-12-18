@@ -1,6 +1,7 @@
 ---
 name: host-your-resume
 description: "Put the resume you already have on your own domain, publish a tailored version for each company you apply to, track every application, and have AI draft each version from the job description for you to review. For people who build with AI coding tools and are new to Cloudflare."
+license: MIT
 compatibility: "Requires the Agent setup course (the cf CLI, logged in) and a Cloudflare account. The Workers Free plan works. The admin page uses Cloudflare Zero Trust's Free plan, and the PDFs use R2's free allowance; both ask for payment details but cost nothing at this scale. A domain is recommended and costs money; you buy it yourself. You can follow along on a free workers.dev address instead."
 metadata:
   author: Alex Logvin

@@ -35,8 +35,10 @@ agent-instructions: |
 
   This builds on the project from "Claim your domain". Read its `AGENTS.md`
   for where the resume lives (whole domain, routes on a shared site, or
-  workers.dev) and keep that as it is. Read this course's interview for the
-  resume's format, one look or a few, and the color mode, and confirm them.
+  workers.dev) and keep that as it is. Read this course's interview for
+  one look or a few, and the color mode, and confirm them. Ask for their
+  resume and see its format yourself; the body's "Bring your resume"
+  table covers each one.
 
   Bring it in as it is. This course presents the student's resume; it never
   writes or rewrites it. Copy every word exactly. If you notice a typo or a
