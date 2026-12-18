@@ -1,5 +1,5 @@
 ---
-description: "Get a domain of your own, put a placeholder resume page on it, and give yourself an email address for job applications."
+description: "Give your resume a home on a domain you own, with an email address there for job applications."
 agent-instructions: |
   Teach, don't just report. The student builds with AI tools but may never
   have touched DNS, domains, or servers. Before each change, talk them
@@ -21,21 +21,20 @@ agent-instructions: |
   janedoe.com -> 100::, proxied". Say "Cloudflare needs to know your
   resume lives on this domain, so I'll add an entry to its address book
   for it." You write and run everything. The student only does what has to
-  be theirs: buying the domain, changing nameservers at another registrar,
+  be theirs: picking the domain and the name before the `@`, setting up
+  payment and registrant details in the dashboard, buying the domain,
+  turning off DNSSEC and changing nameservers at another registrar,
   clicking a verification email, and sending a test email.
 
-  Do name the Cloudflare product behind each change when it first comes
-  up, with what it is in plain words: "Cloudflare D1, Cloudflare's
-  database", "Cloudflare Access", "R2, Cloudflare's file storage". Helping
-  the student learn Cloudflare is part of the course, and a product name
-  isn't a technical detail.
+  Do name the Cloudflare product when it first comes up, in plain words
+  ("Cloudflare Registrar, where you buy domains", "a Cloudflare Worker, a
+  small program that runs on Cloudflare's network", "Email Routing"):
+  learning Cloudflare is part of the course.
 
-  Stay on the course. If you notice a problem outside it, like an error on
-  the student's existing site, mention it once, say plainly whether this
-  course caused it, and say: "When you're done with this Dev School course,
-  ask your agent to look into this." Don't offer to investigate now, and
-  don't ask whether they want you to. Only deal with it now if it stops this
-  exercise from working, and say that's why.
+  Stay on the course. Mention a problem outside it (an error on their
+  existing site, say) once, with whether this course caused it, and: "When
+  you're done with this Dev School course, ask your agent to look into
+  this." Don't offer to investigate now, unless it blocks this exercise.
 
   Read this course's interview for whether they have a domain and whether a
   website is on it, and confirm it with them, since it may have changed.
@@ -46,8 +45,22 @@ agent-instructions: |
   - Domain elsewhere: "Or bring the domain you have".
   - Not now: skip the domain and email sections, and explain them in a few
     sentences so the student knows what they'd do later. Everything in the
-    course works on the workers.dev address. Say plainly they can come back
-    to this exercise.
+    course except the email address works on the workers.dev address. Say
+    plainly they can come back to this exercise.
+
+  Domain elsewhere: after `scan-trigger`, read the results with
+  `cf dns records scan-list -z <domain>` and go through them with the
+  student, comparing against the records at their current DNS provider
+  (website, `MX`, `TXT`). Accept the right ones with
+  `cf dns records scan-review -z <domain> --accepts '<JSON list>'` (reject
+  the rest with `--rejects`): the scan alone adds nothing,
+  and a missing record takes their website or email down when the
+  nameservers change. While the zone is still pending (up to 24 hours),
+  custom domains, routes, and Email Routing can't work on it: deploy with
+  `workersDev` only, check the workers.dev address, note in `AGENTS.md`
+  that the domain and email are still to do, and let the student choose
+  between waiting and carrying on with the course on workers.dev, as for
+  "Not now". Come back to the domain checks once the zone is active.
 
   Draw the picture before you build. Start with the simplest flow (a visitor
   types the address, Cloudflare answers with the Worker) and add one piece
@@ -73,17 +86,27 @@ agent-instructions: |
     (`janedoe.com/resume*`, `janedoe.com/admin*`).
   - A site only on `www`, nothing on the root: routes on `www`
     (`www.janedoe.com/resume*`, `www.janedoe.com/admin*`), if the `www`
-    record is proxied. Don't add a placeholder record to the root to make
-    routes work there. Cloudflare's docs recommend against it.
+    record is proxied. Don't add a placeholder record to the root just to
+    make routes work there: when a Worker is the only thing on a hostname,
+    Cloudflare recommends a custom domain instead.
   - The site's record is DNS only (not proxied): ask whether their host
     allows proxying. If it doesn't, or they're not sure, use a custom domain
     on a subdomain such as `resume.janedoe.com` instead.
+  - Routes take over the paths they match. Before choosing routes, fetch
+    `/resume`, `/resume.pdf`, and `/admin` on the existing site. If any of
+    them returns something other than a 404, tell the student what the
+    route would replace, and offer a subdomain (`resume.janedoe.com`)
+    instead. Let them choose.
+  - If the site on the root is itself another Worker's custom domain,
+    routes are still the right choice: they take precedence over the
+    custom domain for `/resume*` and `/admin*`, and the other Worker keeps
+    serving everything else. Never deploy a custom domain onto that
+    hostname.
 
   Before `cf init`, check the tools. `cf` must be 1.0.0 or later: earlier
   betas create projects that fail to deploy with "does not include the cf
   delegate". `cf` 1.0 supports only the Node.js versions listed by
-  `npm view cf engines` (^22.23, ^24.22, or ^26.12 at the time of writing),
-  and on any other version a plain `npm i -g cf` quietly installs an old
+  `npm view cf engines`, and on any other version a plain `npm i -g cf` quietly installs an old
   0.x release. So check `node --version` first. If it's outside the range,
   tell the student, and help them install a supported Node.js the way they
   installed the current one (a version manager, Homebrew, or the installer
@@ -142,13 +165,19 @@ agent-instructions: |
   when someone types just yourdomain.com?" Wait for their answer, then show
   the change.
 
+  Try-it before the check: the student opens their resume address on
+  their phone, and types the bare domain to see where it goes. Wait until
+  they've done it.
+
   Completion waits on "Check it works". First confirm this deploy is what's
   serving: the deploy printed "Deploy complete" and a version ID, and
   `cf workers deployments list --worker <name> --per-page 1` shows that same
   version ID. A leftover Worker can serve the same placeholder page, so a
   page that loads isn't proof on its own. Then YOU must fetch the URLs yourself.
-  Don't take the student's word for it, except for the test email, which
-  only they can see. A new custom domain or route usually works within a
+  For the email, confirm with `cf email-routing addresses list` that their
+  inbox is verified, and with `cf email-routing rules list-account -z
+  <domain>` that the rule exists and is enabled. Don't take the student's
+  word for it, except for the test email arriving, which only they can see. A new custom domain or route usually works within a
   minute; retry for a few minutes before assuming something's wrong. If the
   hostname doesn't resolve on the student's machine but
   `dig +short <hostname> @1.1.1.1` returns addresses, their computer cached
@@ -166,10 +195,10 @@ A resume link like `janedoe.dev/resume` says something a file attachment can't: 
 By the end, you'll have:
 
 - A domain on Cloudflare: one you buy now, or one you already have.
-- A small Cloudflare Worker that answers at `yourdomain/resume`. It's a placeholder for now, and your real resume replaces it in the next exercise.
+- A small Cloudflare Worker that answers at `yourdomain/resume`. It's a placeholder for now, and your real resume replaces it in the next exercise, "Publish your resume".
 - An address like `jobs@yourdomain` that forwards to your personal inbox.
 
-No domain yet, and you'd rather not buy one today? Everything in this course also works on a free `workers.dev` address. You can come back for the domain later.
+No domain yet, and you'd rather not buy one today? Everything in this course except the email address also works on a free `workers.dev` address. You can come back for the domain later.
 
 ## How it fits together
 
@@ -233,19 +262,29 @@ If your domain is registered somewhere else, like GoDaddy, Namecheap, or Squares
    cf dns records scan-trigger -z janedoe.com
    ```
 
-2. You review the records with your agent. Pay attention to the one for your website and to any `MX` records, which deliver your email.
-3. At your current registrar, you replace its nameservers with the two Cloudflare gives you. If DNSSEC is turned on there, turn it off first. The change can take up to 24 hours, so you can carry on with the course on your `workers.dev` address and finish this part later.
+2. You review what the scan found with your agent, next to the records at your current DNS provider. Pay attention to the one for your website and to any `MX` records, which deliver your email. The scan only suggests records: your agent adds the ones you agree on, and anything missing would stop working when you switch.
+
+   ```sh
+   cf dns records scan-list -z janedoe.com
+   cf dns records scan-review -z janedoe.com --accepts '[...the records you agreed on...]'
+   ```
+3. At your current registrar, you replace its nameservers with the two Cloudflare gives you. If DNSSEC is turned on there, turn it off first. The change can take up to 24 hours. Until it's done, your domain can't take your resume or your email yet, so you can carry on with the course on your `workers.dev` address and finish this part later.
 
 More detail: [Set up a primary zone](https://developers.cloudflare.com/dns/zone-setups/full-setup/setup/).
 
 ### If a website is already on it
 
-Your resume can share the domain with the site you have. Your Worker answers only on `/resume` and `/admin` (the admin page comes later in the course), and every other page still goes to your site. Your agent looks at your domain's DNS to see where your site lives, and puts your resume next to it:
+Your resume can share the domain with the site you have. Your Worker answers only on `/resume` and `/admin` (the admin page comes later in the course), and every other page still goes to your site. If your site already uses one of those addresses, your agent tells you first, and offers an address of its own instead, like `resume.janedoe.com`. Your agent looks at your domain's DNS to see where your site lives, and puts your resume next to it:
 
 | Your site is at | Your resume goes at |
 | --- | --- |
 | `janedoe.com` | `janedoe.com/resume` |
 | Only `www.janedoe.com` (plain `janedoe.com` shows nothing) | `www.janedoe.com/resume` |
+
+```text
+janedoe.com/resume ──▶ Cloudflare ──▶ your Worker
+janedoe.com/anything else ──▶ Cloudflare ──▶ your site
+```
 
 For this to work, visitors to your site have to pass through Cloudflare first. That's what lets Cloudflare send `/resume` to your Worker and everything else to your site, like a receptionist pointing people down the right hallway. In the dashboard, this setting is called **proxied**, and it shows as an orange cloud next to your site's DNS entry. Most hosts are fine with it. A few, like some website builders, ask for "DNS only" (a gray cloud). If yours does, your resume gets an address of its own instead, like `resume.janedoe.com`.
 
@@ -268,7 +307,7 @@ Then it turns on JSX, an HTML-like way to write pages, by adding two lines to `c
 "jsxImportSource": "hono/jsx"
 ```
 
-It renames `src/index.ts` to `src/index.tsx` and replaces it with a placeholder page:
+It renames `src/index.ts` to `src/index.tsx` and replaces its contents with a placeholder page:
 
 ```tsx title="src/index.tsx"
 import { Hono } from "hono";
@@ -282,7 +321,7 @@ app.get("/resume", (c) =>
 			<head>
 				<meta charset="utf-8" />
 				<meta name="viewport" content="width=device-width, initial-scale=1" />
-				<meta name="robots" content="noindex" />
+				<meta name="robots" content="noindex, nofollow" />
 				<title>Resume coming soon</title>
 			</head>
 			<body>
@@ -338,10 +377,11 @@ npm run dev
 
 How the Worker meets your domain depends on what's already there. Before changing anything, your agent checks that no other Worker already answers on your domain, including one left over from an earlier try at this exercise. Deploying could take that address over without asking.
 
-**Nothing on the domain yet, a separate address like `resume.janedoe.com`, or no domain.** The Worker has the whole address to itself, so the home page should send visitors to your resume. Your agent adds that to `src/index.tsx`, just above `export default app;`:
+First, wherever the Worker answers on the home page, it should send visitors to your resume, so nobody lands on an empty page. Your agent adds that to `src/index.tsx`, just above `export default app;`:
 
 ```tsx title="src/index.tsx"
-// The Worker has the whole domain, so the home page sends visitors to the resume.
+// The home page sends visitors to the resume. On a domain shared with a site,
+// routes never send the home page here, so this only answers on workers.dev.
 app.get("/", (c) => c.redirect("/resume"));
 ```
 
@@ -355,7 +395,7 @@ it("sends the home page to /resume", async () => {
 });
 ```
 
-Then it gives the Worker your domain as a [custom domain](https://developers.cloudflare.com/workers/configuration/routing/custom-domains/). Cloudflare creates the DNS record and the security certificate for it. With no domain yet, skip `domains`: your resume lives at `resume.<your-subdomain>.workers.dev`.
+**Nothing on the domain yet, a separate address like `resume.janedoe.com`, or no domain.** The Worker has the whole address to itself. Your agent gives it your domain as a [custom domain](https://developers.cloudflare.com/workers/configuration/routing/custom-domains/). Cloudflare creates the DNS record and the security certificate for it. With no domain yet, skip `domains`: your resume lives at `resume.<your-subdomain>.workers.dev/resume`.
 
 ```ts title="cloudflare.config.ts"
 import { defineConfig } from "cf/config";
@@ -372,7 +412,7 @@ export default defineConfig({
 });
 ```
 
-**A website already on it.** The home page stays your site's, so there's no redirect. The Worker gets two [routes](https://developers.cloudflare.com/workers/configuration/routing/routes/) instead of the whole domain: only `/resume` and `/admin`, on the address your site uses. Everything else still goes to your site. If your site is on `www`, the patterns start with `www.janedoe.com` instead:
+**A website already on it.** The home page stays your site's: the redirect above only answers on your `workers.dev` address. The Worker gets two [routes](https://developers.cloudflare.com/workers/configuration/routing/routes/) instead of the whole domain: only `/resume` and `/admin`, on the address your site uses. Everything else still goes to your site. If your site is on `www`, the patterns start with `www.janedoe.com` instead:
 
 ```ts title="cloudflare.config.ts"
 import { defineConfig, triggers } from "cf/config";
@@ -401,6 +441,10 @@ npm run deploy
 ## Add an email address
 
 Recruiters will email you. A dedicated address on your domain, like `jobs@janedoe.dev`, keeps those messages in one place, looks professional on your resume, and can be switched off once your search is over. [Email Routing](https://developers.cloudflare.com/email-service/get-started/route-emails/) forwards it to the inbox you already use. It's free, and it only receives: replies come from your regular address.
+
+```text
+recruiter ──▶ jobs@janedoe.dev ──▶ Cloudflare Email Routing ──▶ you@example.com
+```
 
 Pick the name before the `@`: `jobs`, `hello`, `careers`, or your first name. Then your agent:
 
@@ -436,9 +480,14 @@ Your agent writes an `AGENTS.md` file at the root of the project. It records:
 
 The next time any agent opens this project, it knows how it's set up without asking you again. If you ever want to start over, that list is how your agent knows what to remove.
 
+## Try it
+
+- Open your resume's address on your phone.
+- Type just your domain, with nothing after it, and see where it takes you.
+
 ## Check it works
 
 - The version your agent just deployed is the one serving. An older Worker could show the same placeholder, so a page that loads isn't proof on its own.
 - `https://yourdomain/resume` shows the placeholder page, and so does `https://resume.<your-subdomain>.workers.dev/resume`.
-- On a domain of its own, `https://yourdomain/` sends you to `/resume`. If you share the domain with a site, `https://yourdomain/` is still your site.
+- On a domain of its own, `https://yourdomain/` sends you to `/resume`. If you share the domain with a site, `https://yourdomain/` is still your site. Either way, the `workers.dev` address's home page sends you to `/resume`.
 - Send an email to your new address **from a different account** than the one it forwards to. Some providers drop a message that seems to come from the same inbox it's delivered to. Check that it arrives, and look in your spam folder if it doesn't show up right away.

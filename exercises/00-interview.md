@@ -6,7 +6,8 @@ agent-instructions: |
   one, move on. Use the choices below for each question, plus the student's
   own answer if none fits.
 
-  1. "Do you already own a domain name you'd like to use for your resume?"
+  1. "Do you already own a domain name you'd like to use for your resume? If
+     so, which one?"
      Choices: no, help me pick and buy one / yes, and nothing is on it yet /
      yes, and it already has a website / not now, I'll use a free workers.dev
      address.
@@ -20,7 +21,7 @@ agent-instructions: |
 
   Don't ask what you can check yourself. While the student answers, or right
   after, if they named a domain, check whether it's already on their
-  Cloudflare account with `cf` (read-only; see `cf cli search "list zones"`),
+  Cloudflare account with `cf zones list` (read-only),
   and mention what you found in a sentence.
 
   Save the answers the way your school describes, with each question's text

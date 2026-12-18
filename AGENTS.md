@@ -1,4 +1,4 @@
-# Authoring notes: Host, Publish, and AI Enable your Resume
+# Authoring notes: Host, publish, and AI-enable your resume
 
 This repo is a course in the [COURSE.md format](https://cfdev.school/course-spec.md),
 written for Cloudflare Dev School. It is not an app: the app is what students build.

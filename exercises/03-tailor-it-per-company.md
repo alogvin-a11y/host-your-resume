@@ -26,18 +26,14 @@ agent-instructions: |
   what has to be theirs: picking the company, its address, the headline,
   and what to feature.
 
-  Do name the Cloudflare product behind each change when it first comes
-  up, with what it is in plain words: "Cloudflare D1, Cloudflare's
-  database", "Cloudflare Access", "R2, Cloudflare's file storage". Helping
-  the student learn Cloudflare is part of the course, and a product name
-  isn't a technical detail.
+  Do name the Cloudflare product when it first comes up, in plain words
+  ("Cloudflare D1, Cloudflare's database", "Cloudflare Access", "R2,
+  Cloudflare's file storage"): learning Cloudflare is part of the course.
 
-  Stay on the course. If you notice a problem outside it, like an error on
-  the student's existing site, mention it once, say plainly whether this
-  course caused it, and say: "When you're done with this Dev School course,
-  ask your agent to look into this." Don't offer to investigate now, and
-  don't ask whether they want you to. Only deal with it now if it stops this
-  exercise from working, and say that's why.
+  Stay on the course. Mention a problem outside it (an error on their
+  existing site, say) once, with whether this course caused it, and: "When
+  you're done with this Dev School course, ask your agent to look into
+  this." Don't offer to investigate now, unless it blocks this exercise.
 
   This builds on the project from "Publish your resume". Read its
   `AGENTS.md` for where the resume lives and keep that as it is. Routes on a
@@ -69,13 +65,19 @@ agent-instructions: |
     resume's order, and ask what to leave out or move up.
   - The theme, if they kept more than one in "Publish your resume".
 
+  Redraw the picture from "Publish your resume", adding only one piece:
+  D1, holding the master template and the versions, feeding the Worker.
+
   The order of things matters. Deploy first (it creates the database),
-  then apply the migration, then import the master template right away
-  with `cf d1 query <database id> --batch "$(node scripts/import-resume.ts)"`.
+  then apply the migration
+  (`cf d1 migrations apply <database id> < /dev/null`), then import the
+  master template right away with
+  `cf d1 query <database id> --batch "$(node scripts/import-resume.ts)"`.
   Until the migration is applied, `/resume` returns a 500 (no tables yet),
   and until the import is done it shows "Not found" (the main resume is a
-  row the import adds), so don't stop between these steps. Fetch
-  `/resume` afterwards and confirm it looks exactly as before. Importing
+  row the import adds), so don't stop between these steps. Save
+  `/resume`'s HTML before the first deploy, fetch it afterwards, and
+  confirm the resume reads exactly as before. Importing
   twice fails on purpose: the master template is already there.
 
   Then add the version with `cf d1 query <database id> --sql "INSERT ..."
@@ -106,20 +108,12 @@ agent-instructions: |
   keyboard (stdin closed), answers yes by itself. That's expected; don't
   stop to ask about it.
 
-  Local development: after the first deploy, add the database `id` to the
-  binding, deploy again so the live configuration matches the file, and
-  apply the migration locally with
-  `cf d1 migrations apply <database id> --local --persist-to .cloudflare/state < /dev/null`.
-  `cf d1 query` has no local version. To import into the local database,
-  start `npm run dev` and POST `{"batch": <the script's output>}` to its
-  local explorer at
-  `http://localhost:5173/cdn-cgi/local/explorer/api/d1/database/<database id>/raw`.
-  The same endpoint takes `{"sql": "...", "params": [...]}` for one
-  statement. Add these commands to the project's `AGENTS.md`.
+  Do "Set up your local copy" as the body describes, and add its commands
+  to the project's `AGENTS.md`. `cf d1 query` has no local version; the
+  local explorer endpoint is the way in.
 
   Add the D1 database (its name and ID) to the project's `AGENTS.md` list
-  of Cloudflare resources.
-  Note there that deleting the database deletes the master template,
+  of Cloudflare resources. Note there that deleting the database deletes the master template,
   which from the next exercise on can hold edits that aren't in
   `resume.json`. When starting over, offer to save it first: write the
   output of `cf d1 query <database id> --sql "SELECT resume FROM master"`
@@ -143,7 +137,8 @@ agent-instructions: |
   one serving (`cf workers deployments list --worker <name> --per-page 1`
   matches the deploy's version ID). Then YOU fetch: `/resume/<subdirectory>`
   returns 200 with their headline and their picks in their order;
-  `/resume/nobody` returns 404; `/resume` shows everything, as before.
+  `/resume/nobody` returns 404; `/resume` shows everything, as before;
+  on a domain of its own, `/` still redirects to `/resume`.
   Confirm the rows with `cf d1 query <database id> --sql "SELECT
   subdirectory, company, live FROM versions"`: the main resume (an empty
   subdirectory) and their company. Don't take the student's word for it.
@@ -168,14 +163,14 @@ A version changes how your resume is presented, never what's in it:
 
 ## How it works
 
-Your resume moves into a database, where it becomes your **master template**: everything you've done, every bullet, with a label (an ID) on each job and each bullet. The master template itself is never shown to anyone.
+Your resume moves into a database, where it becomes your **master template**: everything you've done, every bullet, with a label (an ID) on each entry (a job, a degree, a skill group...) and each bullet. The master template itself is never shown to anyone.
 
 A **version** is a short list of what to show from the master template, in order: these sections, these jobs, these bullets. Your main resume at `/resume` is a version too, the one that shows everything. When someone opens `/resume/acme`, the Worker looks up the `acme` version, picks those parts out of the master template, and builds the page:
 
 ```text
-/resume/acme ──▶ your Worker ──▶ the "acme" version: what to show, in order
-                     │
-                     └──▶ master template + that list ──▶ Acme's page
+visitor ──▶ yourdomain/resume/acme ──▶ Cloudflare ──▶ your Worker ──▶ Acme's page
+                                                           ▲
+                                     D1: your master template + the "acme" version
 ```
 
 Because versions point at labels rather than copying your words, a bullet you reword later changes in every version that shows it. In the next exercise you'll get a page where you can do that yourself.
@@ -543,7 +538,7 @@ export function NotFoundPage() {
 }
 ```
 
-`src/index.tsx` now builds `/resume` from your main resume's version, and gets a route for `/resume/<subdirectory>`. If your resume shares the domain with a site, there's still no home page line:
+`src/index.tsx` now builds `/resume` from your main resume's version, and gets a route for `/resume/<subdirectory>`. The home page now sends visitors to your main resume only while it's on:
 
 ```tsx title="src/index.tsx"
 import { type Context, Hono } from "hono";
@@ -586,8 +581,9 @@ app.get("/resume/:subdirectory", (c) => {
 	return show(c, subdirectory);
 });
 
-// The Worker has the whole domain, so the home page sends visitors to your
-// main resume, or says "Not found" while it's switched off.
+// The home page sends visitors to your main resume, or says "Not found" while
+// it's switched off. On a domain shared with a site, routes never send the
+// home page here, so this only answers on workers.dev.
 app.get("/", async (c) =>
 	(await findLiveVersion(MAIN)) ? c.redirect("/resume") : c.html(<NotFoundPage />, 404),
 );
@@ -609,7 +605,7 @@ export default defineConfig({
 	plugins: [
 		cloudflareTest(async () => ({
 			config: true,
-			// Hand the database migrations to the tests, so they run against the same table.
+			// Hand the database migrations to the tests, so they run against the same tables.
 			miniflare: { bindings: { TEST_MIGRATIONS: await readD1Migrations("./migrations") } },
 		})),
 	],
@@ -770,27 +766,51 @@ Your agent deploys, which creates the database, then right away sets up its tabl
 
 ```sh
 npm run deploy
-cf d1 migrations apply <your database id>
+cf d1 migrations apply <your database id> < /dev/null
 cf d1 query <your database id> --batch "$(node scripts/import-resume.ts)"
 ```
 
 For the minute between the deploy and the import, `/resume` doesn't show your resume. After the import it looks exactly as before.
 
-Your agent does the same for the local copy you use while developing.
+Then your agent adds the database's ID to the binding, as in "Add the database", and deploys again so the live settings match the file:
+
+```sh
+npm run deploy
+```
+
+Your agent adds the database, with its name and ID, to the list of Cloudflare resources in your project's `AGENTS.md`.
+
+## Set up your local copy
+
+While you develop, `npm run dev` uses a local copy of the database on your computer, so nothing you try touches your live resume. Your agent sets up its tables:
+
+```sh
+cf d1 migrations apply <your database id> --local --persist-to .cloudflare/state < /dev/null
+```
+
+Then, with `npm run dev` running, it imports your resume through the local database's explorer, since `cf d1 query` only talks to the live database:
+
+```sh
+curl -X POST "http://localhost:5173/cdn-cgi/local/explorer/api/d1/database/<your database id>/raw" \
+  -H "Content-Type: application/json" \
+  --data "{\"batch\": $(node scripts/import-resume.ts)}"
+```
+
+The same address takes `{"sql": "...", "params": [...]}` for a single statement. Your agent notes these commands in your project's `AGENTS.md`.
 
 ## Add your first company
 
-You choose the company, its subdirectory (the company's name, or the company and the role, like `acme-designer`), the headline, and what to show. Your agent writes the version's list using the IDs in your master template, and adds the row:
+You choose the company, its subdirectory (the company's name, or the company and the role, like `acme-designer`), the headline, optionally a summary, the look (if you kept a few), and what to show. Your agent writes the version's list using the IDs in your master template, and adds the row:
 
 ```sh
 cf d1 query <your database id> \
   --sql "INSERT INTO versions (subdirectory, company, headline, layout, known) VALUES (?, ?, ?, ?, ?)" \
   --params acme "Acme" "Designer for data-heavy products" \
   '[{"section":"work","entries":[{"id":"3f9a1c2e","bullets":["b81d0e47","0c5e9a13"]}]},{"section":"skills","entries":[{"id":"7d2f4b90"}]}]' \
-  '["3f9a1c2e","b81d0e47","0c5e9a13","7d2f4b90"]'
+  '["3f9a1c2e","b81d0e47","0c5e9a13","7d2f4b90","e4a7c210","91bd3f08","5c62d1aa"]'
 ```
 
-This one shows one job with two of its bullets, in that order, then one skill group. Everything else is hidden. For now your agent adds versions for you. In the next exercise you'll get an admin page to do it yourself.
+This one shows one job with two of its bullets, in that order, then one skill group. Everything else is hidden. The last list, `known`, is every ID in your master template, shown or hidden: in the next exercise, that's how the admin page tells what you've added since. For now your agent adds versions for you. In the next exercise you'll get an admin page to do it yourself.
 
 ## Who can see it
 

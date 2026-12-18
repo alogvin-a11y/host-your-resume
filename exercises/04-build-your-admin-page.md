@@ -1,5 +1,5 @@
 ---
-description: "Add a private admin page, locked with Cloudflare Access, where you switch versions on and off or delete them, pick and order what each one shows with a live preview, and edit your master template."
+description: "Get a private admin page, locked with Cloudflare Access, where you manage every version of your resume and edit your own wording."
 agent-instructions: |
   Teach, don't just report. The student builds with AI tools but may never
   have touched DNS, domains, or servers. Before each change, talk them
@@ -25,23 +25,19 @@ agent-instructions: |
   does what has to be theirs: turning on Zero Trust in the dashboard,
   picking the email that can sign in, signing in, and using the page.
 
-  Do name the Cloudflare product behind each change when it first comes
-  up, with what it is in plain words: "Cloudflare D1, Cloudflare's
-  database", "Cloudflare Access", "R2, Cloudflare's file storage". Helping
-  the student learn Cloudflare is part of the course, and a product name
-  isn't a technical detail.
+  Do name the Cloudflare product when it first comes up, in plain words
+  ("Cloudflare D1, Cloudflare's database", "Cloudflare Access", "R2,
+  Cloudflare's file storage"): learning Cloudflare is part of the course.
 
   The admin page is where the student edits their own words, in the master
   template. That's theirs: never type into it for them, and never suggest
   rewording. The admin page has one look (the warm "paper" one in the
   body); don't offer others.
 
-  Stay on the course. If you notice a problem outside it, like an error on
-  the student's existing site, mention it once, say plainly whether this
-  course caused it, and say: "When you're done with this Dev School course,
-  ask your agent to look into this." Don't offer to investigate now, and
-  don't ask whether they want you to. Only deal with it now if it stops this
-  exercise from working, and say that's why.
+  Stay on the course. Mention a problem outside it (an error on their
+  existing site, say) once, with whether this course caused it, and: "When
+  you're done with this Dev School course, ask your agent to look into
+  this." Don't offer to investigate now, unless it blocks this exercise.
 
   This builds on the project from "Tailor it per company". Read its
   `AGENTS.md` for where the resume lives and keep that as it is. Routes on a
@@ -61,7 +57,7 @@ agent-instructions: |
   2. Zero Trust. Run `cf zero-trust organization get`. If it returns an
      organization, it's already set up: reuse it and don't change its
      settings. If it doesn't, the student turns it on in the dashboard
-     (you can't): they pick a team name and the Free plan. Tell them before
+     (the plan and payment step is dashboard-only): they pick a team name and the Free plan. Tell them before
      they start that Cloudflare asks for payment details even on the Free
      plan, which costs nothing, and never suggest a paid plan. Wait until
      `cf zero-trust organization get` succeeds.
@@ -94,30 +90,22 @@ agent-instructions: |
   all show "Not found". Mention it once, so the student knows they can
   share only company versions, and suggest leaving it on otherwise.
 
+  When the student adds a version, mention the role option the address
+  box offers (`acme-designer`); the choice is theirs, and the address
+  can't be changed after saving.
+
   Company versions can also be deleted, from the bottom of their page,
   after ticking "Yes, delete it". The main resume has no delete, only its
   switch. Deleting is the student's to do on the page; don't delete a
   version for them, and when they're unsure, suggest switching it off
   instead, since that can be undone.
 
-  Why both locks: Access only guards the hostnames in the app. Version
-  preview addresses (`<version>-<worker>.<subdomain>.workers.dev`) aren't
-  among them, and a request there reaches the Worker with no sign-in.
-  `previewUrls: false` turns those off, and the check in `src/admin.tsx`
-  refuses any request that Access didn't sign in to this app
-  (`ctx.access` missing, or `aud` not the admin app's). Keep both.
-  `ctx.access` is set by Cloudflare, not from request headers, so a
-  made-up `Cf-Access-Jwt-Assertion` header can't fake it. It isn't passed
-  to Workers that have Static Assets; this project has none, so don't add
-  any.
+  Keep both locks ("Double-check inside the Worker" says why). `ctx.access`
+  isn't passed to Workers that have Static Assets; this project has none,
+  so don't add any.
 
   Never create a service token, a bypass policy, or any other way past the
   sign-in to test with. The student signs in themselves.
-
-  Local development: the `access.dev` block in `cloudflare.config.ts` makes
-  every local request look signed in, so `npm run dev` shows the admin
-  page. It only applies on their computer; deploying ignores it, and the
-  tests don't use it.
 
   Add to the project's `AGENTS.md` list of Cloudflare resources: the Access
   app (its name and ID; its sign-in rule is part of it and goes when it's
@@ -130,34 +118,44 @@ agent-instructions: |
   do you think can open yourdomain/admin?" and wait. Then have them open
   it in a private window. Later, before they open `/admin` in a private
   window after the Access app is on, ask "What do you think you'll see
-  this time?"
+  this time?" and wait.
 
-  Scenario question, once the admin page is live: "Say a recruiter at Acme
-  saw your Acme link and tried yourdomain/admin. What happens?" (They get
-  the sign-in page, and a code only goes to the student's email.) Then
-  "And if they guessed /resume/globex while Globex is switched off?" ("Not
-  found", the same as a company that never had a version.)
+  Redraw the picture from "Tailor it per company", adding Access in front
+  of `/admin`, and the admin page reading and saving the same D1 data the
+  resume pages read.
+
+  Scenario question, once the admin page is live, using their real
+  company names from `versions`: "Say a recruiter at Acme saw your Acme
+  link and tried yourdomain/admin. What happens?" (They get the sign-in
+  page, and a code only goes to the student's email.) Then "And if they
+  guessed /resume/globex while Globex is switched off?" ("Not found", the
+  same as a company that never had a version.) Wait for their answers,
+  but don't hold up the exercise on them.
 
   Try-it before the check: the student signs in, turns their company's
   version off, opens its link in a private window, and turns it back on.
-  Then, in their company's version, they move a highlight up, open the
+  Then, in their company's version, they move a bullet up, open the
   preview, save, and reload the link. Then, in the master template, they
   reword one bullet in their own words, save, and reload the link again.
-  Last, they add a throwaway version (company "Test"), then delete it.
+  Last, they add a throwaway version (company "Test", address left
+  empty), then delete it. Wait until they say they've done each one.
+  While they switch their version off, confirm the 404 and the D1 row
+  below, so the check doesn't make them do it twice.
 
   Completion waits on "Check it works". Confirm the deployed version is the
   one serving (`cf workers deployments list --worker <name> --per-page 1`
   matches the deploy's version ID). Then YOU fetch, without signing in:
   `/admin`, `/%61dmin`, and `/admin/versions/new` on every hostname in the
   app each return a 302 to `<team>.cloudflareaccess.com`, and so does
-  `/admin` with a made-up `Cf-Access-Jwt-Assertion` header. Then the
-  student signs in and turns their version off: confirm `/resume/<subdirectory>`
-  returns 404 and `cf d1 query <database id> --sql "SELECT subdirectory,
+  `/admin` with a made-up `Cf-Access-Jwt-Assertion` header. While the
+  student's version is off (during the try-it; wait for them), confirm
+  `/resume/<subdirectory>` returns 404 and `cf d1 query <database id> --sql "SELECT subdirectory,
   live FROM versions"` shows it with `live` 0, so it's still there. They
   turn it back on: confirm 200. Then confirm their new order and their
   reworded bullet show on the version's page, and that the test version
-  is gone: no `test` row in `versions`, and `/resume/test` returns 404. Don't take the student's
-  word for it.
+  is gone: no row for it in `versions` (subdirectory `test` unless they
+  typed another), and its link returns 404. Don't take the student's word
+  for it.
 
   Then move on to "Export a PDF".
 ---
@@ -172,7 +170,7 @@ So far, your agent has added each company's version for you, with a database com
 
 ## How it works
 
-The admin page has two locks. The first is [Cloudflare Access](https://developers.cloudflare.com/cloudflare-one/access-controls/policies/): before a request for `/admin` reaches your Worker, Cloudflare checks who's asking. If it isn't you, signed in, it shows a sign-in page instead, and the code to sign in only goes to your email. The second lock is in your Worker: it checks that Access really did sign the visitor in before it shows anything.
+The admin page has two locks. The first is [Cloudflare Access](https://developers.cloudflare.com/cloudflare-one/access-controls/): before a request for `/admin` reaches your Worker, Cloudflare checks who's asking. If it isn't you, signed in, it shows a sign-in page instead, and the code to sign in only goes to your email. The second lock is in your Worker: it checks that Access really did sign the visitor in before it shows anything.
 
 ```text
 yourdomain/admin ──▶ Cloudflare Access: is this you, signed in?
@@ -180,9 +178,13 @@ yourdomain/admin ──▶ Cloudflare Access: is this you, signed in?
                           │ yes
                           ▼
                      your Worker: did Access sign them in? ──▶ your admin page
+                                                                    │
+yourdomain/resume/acme ──▶ your Worker ──▶ Acme's page              │ saves
+                               ▲                                    ▼
+                               └──────────── D1: master template + versions
 ```
 
-Access is part of [Cloudflare Zero Trust](https://developers.cloudflare.com/cloudflare-one/), whose Free plan covers up to 50 people. You need one.
+Access is part of [Cloudflare Zero Trust](https://developers.cloudflare.com/cloudflare-one/), whose Free plan covers up to 50 people. You'll set it up next; it's free.
 
 ## See the problem first
 
@@ -211,15 +213,26 @@ Open `yourdomain/admin` in a private window, where you're not signed in to anyth
 
 ## Turn on Zero Trust
 
-You do this part in the Cloudflare dashboard, once per account. If you've used Zero Trust before, your agent sees that and skips it.
+You do this part in the Cloudflare dashboard, once per account. Your agent checks first, and skips it if you've used Zero Trust before:
 
-1. Open [Zero Trust](https://one.dash.cloudflare.com/) and follow the [setup steps](https://developers.cloudflare.com/cloudflare-one/setup/).
+```sh
+cf zero-trust organization get
+```
+
+1. Open [Zero Trust](https://one.dash.cloudflare.com/) (the dashboard may call it Cloudflare One) and follow the [setup steps](https://developers.cloudflare.com/cloudflare-one/setup/). You can skip the guides for other uses, like devices.
 2. Pick a team name. It becomes the address of your sign-in page, like `janedoe.cloudflareaccess.com`.
 3. Choose the **Free** plan. Cloudflare asks for payment details even on the Free plan; it costs nothing.
 
 ## Lock /admin with Access
 
-You pick the email address that can sign in, like the inbox your job email forwards to. Your agent makes sure Zero Trust can sign people in with a code sent by email (a "one-time PIN"), then creates an Access application for `/admin`:
+You pick the email address that can sign in, like the inbox your job email forwards to. Your agent makes sure Zero Trust can sign people in with a code sent by email (a "one-time PIN"), adding that login method only if it isn't there yet:
+
+```sh
+cf zero-trust identity-providers list
+cf zero-trust identity-providers create --body '{"type":"onetimepin","name":"One-time PIN","config":{}}'
+```
+
+It checks that no Access application covers these addresses already (`cf zero-trust access applications list`), then creates one for `/admin`:
 
 ```sh
 cf zero-trust access applications create --body '{
@@ -290,7 +303,7 @@ The `access.dev` block only applies on your computer, so you can work on the adm
 
 ## Build the admin page
 
-The admin page is a handful of new files and one new line in `src/index.tsx`. It works with plain forms, like any web page from twenty years ago. A little JavaScript on top makes it nicer: you can drag things into order and see a live preview. If the JavaScript doesn't run, every page still works, with number boxes for the order and a preview that opens in a new tab.
+The admin page is a handful of new files and two new lines in `src/index.tsx`. It works with plain forms, like any web page from twenty years ago. A little JavaScript on top makes it nicer: you can drag things into order and see a live preview. If the JavaScript doesn't run, every page still works, with number boxes for the order and a preview that opens in a new tab.
 
 ### Reading and saving
 
@@ -1157,7 +1170,7 @@ export function VersionList({ versions, name }: { versions: Version[]; name: str
 }
 ```
 
-`src/VersionForm.tsx` is the version editor. Every section, job, and bullet in your master template is listed, with a tick box. What the version shows comes first, in its order, then the rest:
+`src/VersionForm.tsx` is the version editor. Every section, job, and bullet in your master template is listed, with a tick box. What the version shows comes first, in its order, then the rest. A new version also asks for its address: leave it empty to use the company's name (`/resume/acme`), or add the role (`/resume/acme-designer`) if you might apply for more than one role there. The address can't be changed later; to move a version, add a new one and delete the old:
 
 ```tsx title="src/VersionForm.tsx"
 import { AdminLayout, Handle, Moves } from "./AdminLayout.tsx";
@@ -1883,7 +1896,7 @@ admin.post("/master", async (c) => {
 
 There are two ways to take a version down. Turning it off hides it from everyone and keeps it, so you can turn it back on later. Deleting it, at the bottom of its page, removes it for good: you tick "Yes, delete it" first, so one stray click can't do it. Your main resume can only be turned off, never deleted. Either way, your master template isn't touched.
 
-`src/index.tsx` gets one new line, for the admin page. Everything else stays the same:
+`src/index.tsx` swaps the placeholder `/admin` page for the real one: one import and one `app.route` line. Everything else stays the same:
 
 ```tsx title="src/index.tsx"
 import { type Context, Hono } from "hono";
@@ -1931,8 +1944,9 @@ app.get("/resume/:subdirectory", (c) => {
 // here, and admin.tsx checks that it did.
 app.route("/admin", admin);
 
-// The Worker has the whole domain, so the home page sends visitors to your
-// main resume, or says "Not found" while it's switched off.
+// The home page sends visitors to your main resume, or says "Not found" while
+// it's switched off. On a domain shared with a site, routes never send the
+// home page here, so this only answers on workers.dev.
 app.get("/", async (c) =>
 	(await findLiveVersion(MAIN)) ? c.redirect("/resume") : c.html(<NotFoundPage />, 404),
 );
@@ -2257,10 +2271,11 @@ Your agent adds the Access application (its name and ID) to the list of Cloudfla
 ## Try it
 
 - Open `yourdomain/admin` in a private window. Sign in with the code sent to your email.
+- Optional: in the Zero Trust dashboard, find **Resume admin** under **Access** > **Applications**, and its "Only me" rule.
 - Turn your company's version off. Open its link in the private window, then turn it back on.
-- Edit your company's version: move a highlight up, press Preview, then Save, and reload the version's link.
+- Edit your company's version: move a bullet up, press Preview, then Save, and reload the version's link.
 - In the master template, reword one of your bullets, save, and reload the version's link again.
-- Add a version for a made-up company called "Test", then delete it from the bottom of its page.
+- Add a version for a made-up company called "Test" (leave its address empty), then delete it from the bottom of its page.
 
 ## Check it works
 

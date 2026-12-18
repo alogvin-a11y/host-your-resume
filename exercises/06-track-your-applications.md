@@ -1,5 +1,5 @@
 ---
-description: "Track every application, keep a copy of each job description, and see when a company opens your resume."
+description: "Keep each job you apply for, and its posting, next to the version you sent and how often it's been opened."
 agent-instructions: |
   Teach, don't just report. The student builds with AI tools but may never
   have touched DNS, domains, or servers. Before each change, talk them
@@ -25,18 +25,14 @@ agent-instructions: |
   The student only does what has to be theirs: signing in, adding their
   applications, and pasting in the job descriptions.
 
-  Do name the Cloudflare product behind each change when it first comes
-  up, with what it is in plain words: "Cloudflare D1, Cloudflare's
-  database", "Cloudflare Access", "R2, Cloudflare's file storage". Helping
-  the student learn Cloudflare is part of the course, and a product name
-  isn't a technical detail.
+  Do name the Cloudflare product when it first comes up, in plain words
+  ("Cloudflare D1, Cloudflare's database", "Cloudflare Access", "R2,
+  Cloudflare's file storage"): learning Cloudflare is part of the course.
 
-  Stay on the course. If you notice a problem outside it, like an error on
-  the student's existing site, mention it once, say plainly whether this
-  course caused it, and say: "When you're done with this Dev School course,
-  ask your agent to look into this." Don't offer to investigate now, and
-  don't ask whether they want you to. Only deal with it now if it stops this
-  exercise from working, and say that's why.
+  Stay on the course. Mention a problem outside it (an error on their
+  existing site, say) once, with whether this course caused it, and: "When
+  you're done with this Dev School course, ask your agent to look into
+  this." Don't offer to investigate now, unless it blocks this exercise.
 
   This builds on the project from "Export a PDF". Read its `AGENTS.md` for
   where the resume lives and keep that as it is. The tracker lives under
@@ -51,8 +47,11 @@ agent-instructions: |
     code), with the job title, the version they sent, and the job
     description pasted in from the posting.
   - Whether to count views at all. Default yes. If they'd rather not, leave
-    out `recordView` (both lines in `src/index.tsx`), the views table, and
-    the views tests, and say the tracker still works without it.
+    out only the two `recordView` lines in `src/index.tsx` and the views
+    tests that expect a count. Keep the views table (it stays empty), so
+    the tracker, the Versions page, and deleting a version work
+    unchanged. Skip the phone try-it and the views part of the check, and
+    say the "Opened" column will just say "Not yet".
 
   The job description is the student's copy for their own records, and
   the next exercise drafts from it. They paste the posting's text; don't
@@ -60,31 +59,24 @@ agent-instructions: |
   sign-in).
 
   The order matters, as in "Tailor it per company": deploy, then apply the
-  migration right away (`cf d1 migrations apply <database id>`). Until
+  migration right away (`cf d1 migrations apply <database id> < /dev/null`). Until
   it's applied, `/admin/applications` returns a 500 because the tables
   don't exist yet. Opening a version still works in the meantime; the view
-  just isn't saved. Apply it locally too, with
-  `cf d1 migrations apply <database id> --local --persist-to .cloudflare/state < /dev/null`.
+  just isn't saved. Apply it locally too, as "Publish it" shows.
 
-  Be honest about what views mean, as the body does. A view means a
-  browser opened the page or the PDF. It doesn't say who. Email security
-  scanners at some companies open every link in incoming mail, so a view
-  seconds after sending is likely one of those. Your own visits aren't
-  counted once that browser has opened the admin page (it gets a cookie
-  that marks it as theirs). Each address is separate: a browser that
+  Be honest about what views mean, as the body's "What a view tells you"
+  does, and don't add to it. Each address is separate: a browser that
   opened `/admin` on their domain isn't marked on the `workers.dev`
-  address. What's kept is the version, page or PDF, the country Cloudflare
-  works out from the connection, and the time. No IP address, no browser
-  details, and nothing is stored on visitors' devices. Don't claim this
-  settles any privacy law; if the student asks, say it keeps very little
-  and point them to their own advice.
+  address. Don't claim this settles any privacy law; if the student asks,
+  say the views table keeps very little and point them to their own
+  advice.
 
-  This exercise creates nothing new on Cloudflare: the tables go in the
-  database the project already has. Add a note to the project's
-  `AGENTS.md` that the database now also holds the tracker, the job
-  descriptions, and the views, so deleting it (when starting over)
-  deletes those too. When starting over, offer to export the applications
-  first: save the output of
+  Redraw the picture from "Export a PDF", adding the views line written
+  after each visit, and the tracker reading it.
+
+  Add the `AGENTS.md` note "Record what you added" describes. When
+  starting over, offer to export the applications first: save the output
+  of
   `cf d1 query <database id> --sql "SELECT * FROM applications"` to a
   file in the project folder, and tell them where it is.
 
@@ -96,10 +88,11 @@ agent-instructions: |
   have them open the same link in the browser they're signed in with, and
   reload again. (No new view.)
 
-  Scenario question, after the try-it: "You email your Acme link to a
+  Scenario question, after the try-it, with their real company: "You email your Acme link to a
   recruiter, and the tracker shows it opened ten seconds later. Has the
   recruiter read it?" (Not necessarily: many companies' email systems open
   links to check them for safety. A view is a sign of interest, not proof.)
+  Wait for their answer, but don't hold up the exercise on it.
 
   Completion waits on "Check it works". Confirm the deployed version is the
   one serving (`cf workers deployments list --worker <name> --per-page 1`
@@ -111,9 +104,9 @@ agent-instructions: |
     the student's application, with their version and a job description.
   - Fetch `/resume/<subdirectory>` with `curl` (its User-Agent says curl):
     the views table doesn't change. Then, after the phone visit,
-    `cf d1 query <database id> --sql "SELECT subdirectory, kind, country,
-    viewed_at FROM views ORDER BY id DESC LIMIT 5"` shows it, with no other
-    columns.
+    `cf d1 query <database id> --sql "SELECT * FROM views ORDER BY id
+    DESC LIMIT 5"` shows it, with no columns beyond the version, page or
+    PDF, country, and time.
   Don't take the student's word for it, except for what the tracker page
   looks like, which only they can see.
 
@@ -122,7 +115,7 @@ agent-instructions: |
 
 # Track your applications
 
-A job search is a lot of tabs: postings, versions, dates, follow-ups. In this exercise your admin page gets an application tracker. Each application keeps a copy of the job description, in case the posting disappears, and shows when that company's version of your resume was opened.
+A job search is a lot of tabs: postings, versions, dates, follow-ups. In this exercise your admin page gets an application tracker. Each application keeps a copy of the job description, in case the posting disappears, and shows when the version you sent was opened.
 
 By the end, you'll have:
 
@@ -155,13 +148,13 @@ When someone opens `yourdomain/resume/acme`, your Worker sends the page as befor
 
 A view means a browser opened the page or the PDF. It doesn't say who.
 
-- **Your own visits don't count**, once you've opened your admin page in that browser. The admin page marks the browser as yours with a cookie. Open `/admin` once on your phone too, and on each address you use.
-- **Link previews don't count.** When a link is pasted into Slack, LinkedIn, or a text message, those apps fetch the page to show a preview. They say so when they ask, so they're skipped.
+- **Your own visits don't count**, once you've opened your admin page in that browser. The admin page marks the browser as yours with a cookie. Once you've tried it below, open `/admin` once on your phone too, and on each address you use.
+- **Most link previews don't count.** When a link is pasted into Slack, LinkedIn, or a text message, those apps fetch the page to show a preview. They identify themselves when they fetch it, so they're skipped.
 - **Email scanners might.** Some companies' email systems open every link in incoming mail to check it's safe, and they look like a regular browser. A view a few seconds after you send a link is probably one of those.
 
 So treat a view as a sign of interest, not proof that someone read your resume.
 
-Each view records the version, whether it was the page or the PDF, the country Cloudflare works out from the connection, and the time. Not the visitor's IP address, not their browser, not their name, and nothing is stored on their device.
+Each view in the views table records the version, whether it was the page or the PDF, the country Cloudflare works out from the connection, and the time. Not the visitor's IP address, not their browser, not their name, and nothing is stored on their device.
 
 ## Add the tables
 
@@ -265,7 +258,7 @@ export async function viewCounts(): Promise<Map<string, ViewCount>> {
 }
 ```
 
-`src/index.tsx` records a view when a version or its PDF is opened, your main resume included, only after it's found that the version is on. It does it with `waitUntil`, after the page has been sent, so visitors never wait for it. Everything else stays the same (if your resume shares the domain with a site, there's still no home page line):
+`src/index.tsx` records a view when a version or its PDF is opened, your main resume included, only after it's found that the version is on. It does it with `waitUntil`, after the page has been sent, so visitors never wait for it. Everything else stays the same:
 
 ```tsx title="src/index.tsx"
 import { type Context, Hono } from "hono";
@@ -351,8 +344,9 @@ app.get("/resume/:subdirectory", (c) => {
 // here, and admin.tsx checks that it did.
 app.route("/admin", admin);
 
-// The Worker has the whole domain, so the home page sends visitors to your
-// main resume, or says "Not found" while it's switched off.
+// The home page sends visitors to your main resume, or says "Not found" while
+// it's switched off. On a domain shared with a site, routes never send the
+// home page here, so this only answers on workers.dev.
 app.get("/", async (c) =>
 	(await findLiveVersion(MAIN)) ? c.redirect("/resume") : c.html(<NotFoundPage />, 404),
 );
@@ -882,7 +876,7 @@ const NAV = [
 ];
 ```
 
-In `src/VersionList.tsx`, each version shows how often it's been opened, and when last. It takes the counts as `views`:
+In `src/VersionList.tsx`, each version shows how often it's been opened, and when last. It takes the counts as `views`. A new import at the top, the `opened` helper just above `VersionList` with its new signature, and an "Opened" entry in each card's list, after "Theme":
 
 ```tsx
 import type { ViewCount } from "./views.ts";
@@ -1162,8 +1156,8 @@ Your agent deploys, then sets up the new tables right away, online and on your c
 
 ```sh
 npm run deploy
-cf d1 migrations apply <your database id>
-cf d1 migrations apply <your database id> --local --persist-to .cloudflare/state
+cf d1 migrations apply <your database id> < /dev/null
+cf d1 migrations apply <your database id> --local --persist-to .cloudflare/state < /dev/null
 ```
 
 ## Record what you added

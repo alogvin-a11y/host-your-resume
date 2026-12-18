@@ -29,25 +29,19 @@ agent-instructions: |
   turning on R2 in the dashboard if it isn't on yet, picking the paper
   size, and opening the PDFs.
 
-  Do name the Cloudflare product behind each change when it first comes
-  up, with what it is in plain words: "Cloudflare D1, Cloudflare's
-  database", "Cloudflare Access", "R2, Cloudflare's file storage". Helping
-  the student learn Cloudflare is part of the course, and a product name
-  isn't a technical detail.
+  Do name the Cloudflare product when it first comes up, in plain words
+  ("Cloudflare D1, Cloudflare's database", "Cloudflare Access", "R2,
+  Cloudflare's file storage"): learning Cloudflare is part of the course.
 
-  Stay on the course. If you notice a problem outside it, like an error on
-  the student's existing site, mention it once, say plainly whether this
-  course caused it, and say: "When you're done with this Dev School course,
-  ask your agent to look into this." Don't offer to investigate now, and
-  don't ask whether they want you to. Only deal with it now if it stops this
-  exercise from working, and say that's why.
+  Stay on the course. Mention a problem outside it (an error on their
+  existing site, say) once, with whether this course caused it, and: "When
+  you're done with this Dev School course, ask your agent to look into
+  this." Don't offer to investigate now, unless it blocks this exercise.
 
   This builds on the project from "Build your admin page". Read its
   `AGENTS.md` for where the resume lives and keep that as it is. Routes on
   a shared site (`/resume*`) already cover `/resume.pdf` and
-  `/resume/<subdirectory>.pdf`, so nothing changes there. If the resume
-  shares the domain with a site, there's still no home page line in
-  `src/index.tsx`. Always say "subdirectory" for the part after
+  `/resume/<subdirectory>.pdf`, so nothing changes there. Always say "subdirectory" for the part after
   `/resume/`, never "slug".
 
   Choices that are the student's, asked one at a time and waited for:
@@ -67,17 +61,15 @@ agent-instructions: |
   suggest a paid plan. Wait until `cf r2 buckets list` succeeds. Browser
   Run needs nothing turned on.
 
-  The deploy creates the bucket, named after the Worker and the binding
-  (`resume-pdfs` for a Worker called `resume`). After it, add its name to
-  the binding (`bindings.r2({ name: "..." })`), the way "Tailor it per
-  company" added the database's ID, and deploy again so the live
-  settings match the file.
-
-  Free plan limits, so you can explain a 503 if one shows up: Browser Run
-  gives Workers Free accounts 10 minutes of browser time a day, and one
-  new browser every 20 seconds or so. A resume PDF takes a few seconds, and
-  a page that hasn't changed is never printed again, so a student won't
-  get near the daily limit in normal use. The tests use a stand-in for
+  Free plan limits, so you can explain a 503 if one shows up: on Workers
+  Free, Browser Run's Quick Actions (what the code uses) allow 10 minutes
+  of browser time a day and one request every 10 seconds
+  (https://developers.cloudflare.com/browser-run/limits/). Two fresh PDFs
+  opened back to back can get a 503 on the second: wait ten seconds and
+  reload. The daily time resets at the next UTC day, not in "a few
+  minutes". A resume PDF takes a few seconds, and a page that hasn't
+  changed is never printed again, so a student won't get near the daily
+  limit in normal use. The tests use a stand-in for
   Browser Run and don't use any of it. If PDFs fail, the Worker answers
   "The PDF can't be made right now" (503) and logs Browser Run's reason;
   read it with `cf workers tail <name>` or in the dashboard before
@@ -110,16 +102,24 @@ agent-instructions: |
   is printed the next time someone opens it, one each, and only for the
   ones that get opened.) Then have them change their company's version in
   the admin page and download its PDF again, and see the new one.
+  Mention the one catch: the first person to open a PDF after a change
+  waits a few seconds while it prints, so after a change it's worth
+  opening the PDF once themselves.
 
-  Scenario question, after the try-it: "Say a recruiter downloads your Acme
-  PDF, and next week you switch Acme off. What happens to the link, and to
+  Redraw the picture from "Build your admin page", adding Browser Run and
+  R2 behind the PDF addresses.
+
+  Scenario question, after the try-it, using their real company: "Say a
+  recruiter downloads your Acme PDF, and next week you switch Acme off. What happens to the link, and to
   the copy they downloaded?" (The link stops working, the same "Not found"
   as the page. Their downloaded copy is theirs to keep: a PDF can't be
-  taken back once it's sent.)
+  taken back once it's sent.) Wait for their answer, but don't hold up
+  the exercise on it.
 
   Try-it before the check: the student opens `/resume.pdf` and their
   company's PDF (the PDF buttons on the admin page open them too), checks
-  how they look, and opens one from their phone.
+  how they look, and opens one from their phone. Wait until they've
+  opened them.
 
   Completion waits on "Check it works". Confirm the deployed version is the
   one serving (`cf workers deployments list --worker <name> --per-page 1`
@@ -130,8 +130,8 @@ agent-instructions: |
   the same bytes. `/resume/nobody.pdf` returns 404. If the student has
   switched their main resume off, `/resume.pdf` returns 404 too; that's
   expected, so check a company's PDF instead and say why.
-  `cf r2 objects list --bucket-name <bucket>` shows one PDF for each page
-  you fetched. Don't take the student's word for it, except for how the
+  `cf r2 objects list --bucket-name <bucket>` shows one PDF per version
+  whose PDF has been opened (older ones are removed). Don't take the student's word for it, except for how the
   PDF looks, which only they can judge.
 
   Then move on to "Track your applications".
@@ -145,7 +145,7 @@ By the end, you'll have:
 
 - A PDF of your resume at `yourdomain/resume.pdf`, and one for each company's version at `yourdomain/resume/<company>.pdf`.
 - A "PDF" link at the top of each page, which doesn't show when the page is printed.
-- PDFs that update by themselves when you change your resume or a version.
+- PDFs that are never out of date: after you change something, the next PDF anyone opens is a fresh one.
 
 ## How it works
 
@@ -167,9 +167,9 @@ Two Cloudflare products do the work:
 - [Browser Run](https://developers.cloudflare.com/browser-run/) is a web browser that Cloudflare runs for your Worker. Your Worker hands it the page and asks for a PDF, the way you'd use your own browser's print menu. It uses the print styles your page already has from "Publish your resume": light colors, no buttons.
 - [R2](https://developers.cloudflare.com/r2/) stores files. Each PDF is filed there under a fingerprint of its page. The same page always has the same fingerprint, and any change, even one letter, gives it a new one. So an unchanged page is printed once and then sent from R2, and a changed page always gets a fresh PDF.
 
-Notice what's missing: there's no "update my PDFs" step. Saving a change on your admin page doesn't print anything. Your PDFs are made on demand: the next time anyone opens a PDF, your Worker sees its page has a new fingerprint, prints it once, and files it for everyone after. A recruiter can never download an out-of-date PDF, and a version nobody opens is never printed at all.
+Notice what's missing: there's no "update my PDFs" step. Saving a change on your admin page doesn't print anything. Your PDFs are made on demand: the next time anyone opens a PDF, your Worker sees its page has a new fingerprint, prints it once, and files it for everyone after. A recruiter can never download an out-of-date PDF, and a version nobody opens is never printed at all. The one catch: whoever opens a PDF first after a change waits a few seconds while it prints. So after you change something, open its PDF once yourself, and everyone after you gets the filed copy.
 
-Both have free allowances that cover this many times over. Workers Free includes 10 minutes of Browser Run time a day, and a resume takes a few seconds to print.
+Both have free allowances that cover this many times over. On Workers Free, Browser Run gives you 10 minutes of browser time a day and [one PDF request every 10 seconds](https://developers.cloudflare.com/browser-run/limits/), and a resume takes a few seconds to print.
 
 ## Turn on R2
 
@@ -180,7 +180,14 @@ You do this once per account, in the dashboard. Your agent checks first and skip
 
 ## Add Browser Run and a bucket
 
-Your agent adds two bindings to `cloudflare.config.ts`: `BROWSER` for Browser Run, and `PDFS` for an R2 bucket. The first deploy creates the bucket, named after your Worker (`resume-pdfs`). After that, your agent adds the bucket's name to the binding, the way it added the database's ID. Keep `domains` or `triggers` as they were:
+Your agent adds two bindings to `cloudflare.config.ts`: `BROWSER` for Browser Run, and `PDFS` for an R2 bucket. For the first deploy, the bucket's binding has no name yet:
+
+```ts
+BROWSER: bindings.browser(),
+PDFS: bindings.r2(),
+```
+
+The first deploy creates the bucket, named after your Worker (`resume-pdfs`). After that, your agent adds the bucket's name to the binding, the way it added the database's ID. This is the file with the name in. Keep `domains` or `triggers` as they were:
 
 ```ts title="cloudflare.config.ts"
 import { bindings, defineConfig } from "cf/config";
@@ -300,18 +307,20 @@ export function pdfHeaders(name: string): Record<string, string> {
 
 ## Make it print well
 
-Two small changes to `src/themes.ts` tidy up the printed page, in your browser's print preview and in the PDF alike. In the `@media print` rule, a job is never split across two pages, and a section heading never sits alone at the bottom of one. A new `@page` rule gives every page a margin. The toolbar's style now covers links too, for the PDF link:
+Three small changes to `src/themes.ts` tidy up the printed page, in your browser's print preview and in the PDF alike. In the `@media print` rule, a job is never split across two pages, and a section heading never sits alone at the bottom of one. A new `@page` rule gives every page a margin. Your agent replaces the `@media print{…}` line with these two:
 
 ```ts
 @media print{:root,:root[data-mode]{${light}}.no-print{display:none!important}body{padding:0}.entry{break-inside:avoid}h2{break-after:avoid}}
 @page{margin:0.6in}
 ```
 
+And the toolbar's style now covers links too, for the PDF link. It replaces the last line, `.toolbar button{…}`;`:
+
 ```ts
 .toolbar button,.toolbar a{font:inherit;font-size:.85rem;padding:.35rem .7rem;border:1px solid var(--rule);border-radius:999px;background:var(--background);color:var(--text);cursor:pointer;text-decoration:none}`;
 ```
 
-`src/ResumePage.tsx` gets a `pdf` address and shows a "PDF" link at the top of the page, next to the light/dark switch if you have one. It's in the toolbar, which doesn't print, so it never shows in the PDF itself. If you'd rather not have the link, your agent leaves it out; the PDF addresses still work.
+`src/ResumePage.tsx` gets a `pdf` address and shows a "PDF" link at the top of the page, next to the light/dark switch if you have one. It's in the toolbar, which doesn't print, so it never shows in the PDF itself. If you'd rather not have the link, your agent leaves it out; the PDF addresses still work. The new `ResumePage({ … }) {` signature replaces the old one:
 
 ```tsx
 // `order` is which sections to show, and in what order. `pdf` is the
@@ -329,6 +338,8 @@ export function ResumePage({
 }) {
 ```
 
+And this toolbar replaces the `{site.colorMode === "switch" && (…)}` one at the top of `<body>`:
+
 ```tsx
 					{(pdf || site.colorMode === "switch") && (
 						<div class="toolbar no-print">
@@ -342,7 +353,7 @@ export function ResumePage({
 					)}
 ```
 
-On the admin page, each version gets a PDF button next to Open:
+On the admin page, each version gets a PDF button. In `src/VersionList.tsx`, it goes just before the `Open ↗` link in each card's footer:
 
 ```tsx
 							<a class="btn ghost" href={`${pathOf(v)}.pdf`} target="_blank">
@@ -352,7 +363,7 @@ On the admin page, each version gets a PDF button next to Open:
 
 ## Serve the PDFs
 
-`src/index.tsx` builds each page's HTML once, with `pageOf`, and uses it for both the web page and its PDF. That's what keeps them the same. A PDF only exists while its version is on, the same as its page, and that includes your main resume's. If Browser Run can't print, visitors get a short "try again in a few minutes" instead of a broken file. Everything else stays the same (if your resume shares the domain with a site, there's still no home page line):
+`src/index.tsx` builds each page's HTML once, with `pageOf`, and uses it for both the web page and its PDF. That's what keeps them the same. A PDF only exists while its version is on, the same as its page, and that includes your main resume's. If Browser Run can't print, visitors get a short "try again in a few minutes" instead of a broken file. Everything else stays the same:
 
 ```tsx title="src/index.tsx"
 import { type Context, Hono } from "hono";
@@ -434,8 +445,9 @@ app.get("/resume/:subdirectory", (c) => {
 // here, and admin.tsx checks that it did.
 app.route("/admin", admin);
 
-// The Worker has the whole domain, so the home page sends visitors to your
-// main resume, or says "Not found" while it's switched off.
+// The home page sends visitors to your main resume, or says "Not found" while
+// it's switched off. On a domain shared with a site, routes never send the
+// home page here, so this only answers on workers.dev.
 app.get("/", async (c) =>
 	(await findLiveVersion(MAIN)) ? c.redirect("/resume") : c.html(<NotFoundPage />, 404),
 );
@@ -609,7 +621,7 @@ Your agent adds the R2 bucket to the list of Cloudflare resources in your projec
 
 - Open `yourdomain/resume.pdf`, and your company's PDF at `yourdomain/resume/<company>.pdf`. Check how they look.
 - Open one on your phone.
-- In the admin page, change your company's version (hide a highlight, or move one up), save it, then download its PDF again.
+- In the admin page, change your company's version (hide a bullet, or move one up), save it, then download its PDF again.
 
 ## Check it works
 

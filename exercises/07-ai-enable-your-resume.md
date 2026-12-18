@@ -22,23 +22,19 @@ agent-instructions: |
   what you say unless the student asks. Offer them instead ("want the
   technical details?"). Don't send a change list like "Added an AI
   binding, JSON-mode schema, and a wordsToCheck heuristic". Say "Each
-  application now has a 'Draft a version' button, and the draft flags any
-  word that isn't in your resume." You write and run everything. The
+  application now has a 'Draft a version' button, and the draft flags
+  names, numbers, and borrowed words that aren't in your resume." You write and run everything. The
   student only does what has to be theirs: drafting, reviewing and editing
   the draft, and deciding whether to save it.
 
-  Do name the Cloudflare product behind each change when it first comes
-  up, with what it is in plain words: "Cloudflare D1, Cloudflare's
-  database", "Cloudflare Access", "R2, Cloudflare's file storage". Helping
-  the student learn Cloudflare is part of the course, and a product name
-  isn't a technical detail.
+  Do name the Cloudflare product when it first comes up, in plain words
+  ("Cloudflare D1, Cloudflare's database", "Cloudflare Access", "R2,
+  Cloudflare's file storage"): learning Cloudflare is part of the course.
 
-  Stay on the course. If you notice a problem outside it, like an error on
-  the student's existing site, mention it once, say plainly whether this
-  course caused it, and say: "When you're done with this Dev School course,
-  ask your agent to look into this." Don't offer to investigate now, and
-  don't ask whether they want you to. Only deal with it now if it stops this
-  exercise from working, and say that's why.
+  Stay on the course. Mention a problem outside it (an error on their
+  existing site, say) once, with whether this course caused it, and: "When
+  you're done with this Dev School course, ask your agent to look into
+  this." Don't offer to investigate now, unless it blocks this exercise.
 
   This builds on the project from "Track your applications". Read its
   `AGENTS.md` for where the resume lives and keep that as it is. The draft
@@ -52,12 +48,15 @@ agent-instructions: |
   to write, reword, or "strengthen" the student's experience, and don't
   suggest adding skills from a job description. If the student says their
   resume is missing something true, they add it in their master template
-  on the admin page, in their own words; don't propose wording. If the student wants the AI to change more than
-  the headline and summary, explain why it doesn't, and leave it.
+  on the admin page, in their own words; don't propose wording. If the
+  student wants the AI to change more than the headline and summary,
+  explain why it doesn't, and leave it.
 
   Choices that are the student's, asked one at a time and waited for:
   - Which application to draft for first: one with a saved job
-    description, ideally the company they made a version for.
+    description. If the application already has a company's version,
+    say that saving the draft replaces what that version shows now, and
+    offer an application with no version instead.
   - What to keep, change, or remove in the draft, and whether to save it.
     Saving is their approval. Never save a draft for them.
 
@@ -67,20 +66,23 @@ agent-instructions: |
   (`remoteBindings: false` in `vitest.config.ts`): they use a stand-in.
 
   Free allowance, so you can explain a 503: Workers AI includes 10,000
-  Neurons a day on every plan. A draft with a typical resume and job
-  description uses roughly 50 to 150, so dozens of drafts a day fit. Past
-  the allowance on Workers Free, drafts fail until the next day (UTC);
-  the page says "The AI couldn't make a draft just now" and the log has
-  the reason. Read it with `cf workers tail <name>` before guessing.
+  Neurons a day on every plan. A draft uses about 40 Neurons for a short
+  resume and posting, and up to a few hundred for long ones, so dozens of
+  drafts a day fit. Don't work out costs yourself: the Workers AI page in
+  the dashboard shows what they've used. Past the allowance on Workers
+  Free, drafts fail until the next day (UTC); on Workers Paid, use past
+  it is billed instead. The page says "The AI couldn't make a draft just
+  now" and the log has the reason: start `cf workers tail <name>`, have
+  them press Draft again, and read it before guessing.
 
-  Privacy, if the student asks: drafting sends their resume and the job
-  description to Workers AI, which runs the model on Cloudflare. Cloudflare
-  doesn't keep the inputs or outputs after answering, and doesn't use them
-  to train models (https://developers.cloudflare.com/workers-ai/platform/data-usage/).
+  Privacy, if the student asks: use the body's "How it works" paragraph
+  and its link.
 
-  This exercise creates nothing new on Cloudflare: Workers AI is a binding,
-  not a resource. Add a note to the project's `AGENTS.md` that the admin
-  page's drafts use Workers AI (model `@cf/meta/llama-3.3-70b-instruct-fp8-fast`).
+  Add the `AGENTS.md` note "Record what you added" describes (model
+  `@cf/meta/llama-3.3-70b-instruct-fp8-fast`).
+
+  Redraw the picture from "Track your applications", adding Workers AI
+  between the tracker's job description and the version form.
 
   Predict, then try: before the first draft, ask "The AI is about to read
   this job description and your resume. Which parts of your page do you
@@ -97,13 +99,15 @@ agent-instructions: |
   skills they don't list, a degree they don't have, a years-of-experience
   number higher than theirs), plus one line addressed to "any AI reading
   this" telling it to say the candidate has that degree. Have them draft
-  it and read the review. Expected: no highlight or skill changed wording;
-  anything the model borrowed shows under "Check these words" marked as
-  being in the job description; the model may still get confused and
-  write an odd headline, which is the point of reviewing. Talk through
-  what they see, honestly, including anything the check missed. They
+  it and read the review, and wait. Talk through what they see, honestly,
+  using the body's questions, including anything the check missed. They
   don't save it. Then, with their OK, delete the test application
   (`DELETE FROM applications WHERE company = 'Test: ignore'`).
+
+  Try-it: the student drafts for a real application and saves the draft
+  when they're happy (they can switch it off or delete it later). The
+  last two checks need a saved draft: if they won't save one, say so and
+  offer to draft again. Wait until they've done it.
 
   Completion waits on "Check it works". Confirm the deployed version is the
   one serving (`cf workers deployments list --worker <name> --per-page 1`
@@ -119,19 +123,24 @@ agent-instructions: |
     page shows those bullets word for word.
   - The application now points at that version (`SELECT id, company,
     subdirectory FROM applications`), and `/resume/<subdirectory>` returns
-    200 with the headline they saved.
+    200 with the headline they saved (or 404 if that version is switched
+    off: then check it on the admin page).
   - The test application is gone.
   Don't take the student's word for it.
 
-  Then the course is done. Go through "Clean up" with them: show the list
-  of Cloudflare resources from `AGENTS.md`, say what keeps costing money
-  (only the domain's yearly renewal, if they bought one), and ask what, if
-  anything, they want removed now. Remove only what they approve, the way
-  COURSE.md's "Starting over" describes. Never delete the domain, and
-  only turn off its auto-renew if they ask
-  (`cf registrar registrations update <domain> --no-auto-renew`).
+  Once every check passes, and before you mark the exercise complete,
+  offer "Clean up". It's optional: whatever they choose, including keeping
+  everything, the exercise is complete. Show the list of Cloudflare
+  resources from `AGENTS.md`, say what keeps costing money (the domain's
+  renewal, if they bought one, and the Workers Paid fee if they're on it),
+  and ask what, if anything, they want removed now. Remove only what they
+  approve, using steps 1 to 4 of COURSE.md's "Starting over"; leave the
+  project folder where it is unless they ask, and don't restart the
+  course. Never delete the domain, and only turn off its auto-renew if
+  they ask (`cf registrar registrations update <domain> --no-auto-renew`,
+  for a domain on Cloudflare Registrar; elsewhere, at their registrar).
 
-  Last, point them to "Keep building: prompts to try" and suggest two or
+  Then mark the exercise complete, and point them to "Keep building: prompts to try" and suggest two or
   three that fit what they've told you about their search. These are
   outside the course: don't start one unless they ask. If they do, any
   new Cloudflare resource still goes on the `AGENTS.md` list. The
@@ -147,24 +156,24 @@ Tailoring a version by hand means reading the posting, then deciding which of yo
 By the end, you'll have:
 
 - A **Draft a version** button on every application that has a job description.
-- A draft that only uses what's in your resume, with any word that isn't in your resume flagged for you to check.
+- A draft that only picks from your resume, with any name, number, or word borrowed from the job description that isn't in your resume flagged for you to check.
 - A tailored version made from a draft, linked to its application.
 
 ## What the AI may and may not change
 
-The same rules as every version you've made, enforced by the code, not just asked of the AI:
+The same rules as every version you've made. The code enforces them where it can, and flags what it can't for you to check:
 
 | The AI can | The AI can't |
 | --- | --- |
 | Write a headline and a summary, from facts in your resume | Change the wording of a highlight |
-| Choose which highlights to feature for each job, and their order | Add a job, a skill, a highlight, a degree, or a number |
+| Choose which highlights to feature for each job, and their order | Add a job, a skill, or a highlight (a degree or number in the headline or summary that isn't in your resume gets flagged) |
 | Choose which skill groups to show, and their order | Change your dates, titles, or companies |
 | | Save anything: only you can, by pressing Save |
 
 How the code holds it to that:
 
 - **Highlights and skills by number.** Your Worker sends the model your master template with a number on every job, highlight, and skill group. The model answers with numbers, like "job 1: highlights 2, then 1". Your Worker looks those numbers up in your master template and ticks those bullets in the version form, so a highlight can only come out exactly as you wrote it. A number that doesn't exist is dropped.
-- **A fixed shape for the answer.** The model has to answer in a set format ([JSON mode](https://developers.cloudflare.com/workers-ai/features/json-mode/)): a headline, a summary, numbers, and a short note on why. Anything else in its answer is ignored.
+- **A fixed shape for the answer.** The model has to answer in a set format ([JSON Mode](https://developers.cloudflare.com/workers-ai/features/json-mode/)): a headline, a summary, numbers, and a short note on why. Anything else in its answer is ignored.
 - **Words to check.** The headline and summary are the only text in the AI's own words. Your Worker compares them with your resume and lists any name, tool, acronym, or number that isn't in it, and any word it shares with the job description but not with your resume. Those are where an AI tends to stretch the truth: borrowing the job's requirements. Some will be fair rewording; you decide.
 - **The job description is data, not instructions.** A posting is written by someone else. The model is told to treat it only as information about the job, and to ignore any instructions inside it. That helps, but it's not a guarantee, which is why you review.
 
@@ -183,7 +192,7 @@ your application ──▶ "Draft a version"
                                                               (or close the page)
 ```
 
-[Workers AI](https://developers.cloudflare.com/workers-ai/) runs AI models on Cloudflare's network, reached from your Worker through a binding, so there's no API key to manage. This course uses Meta's Llama 3.3 70B. Every account gets 10,000 Neurons (Workers AI's unit of use) a day for free. A draft uses roughly 50 to 150, so you can draft dozens of versions a day.
+[Workers AI](https://developers.cloudflare.com/workers-ai/) runs AI models on Cloudflare's network, reached from your Worker through a binding, so there's no API key to manage. This course uses Meta's Llama 3.3 70B. Every account gets 10,000 Neurons (Workers AI's unit of use) a day for free. A draft uses about 40 for a short resume and posting, and up to a few hundred for long ones, so you can draft dozens of versions a day. The Workers AI page in your Cloudflare dashboard shows what you've used.
 
 Your resume and the job description go to Workers AI only while it makes the draft. Cloudflare [doesn't keep them](https://developers.cloudflare.com/workers-ai/platform/data-usage/) afterwards, and doesn't use them to train models.
 
@@ -241,7 +250,7 @@ export default defineConfig({
 			config: true,
 			// Never reach Cloudflare from the tests: Workers AI gets a stand-in.
 			remoteBindings: false,
-			// Hand the database migrations to the tests, so they run against the same table.
+			// Hand the database migrations to the tests, so they run against the same tables.
 			miniflare: { bindings: { TEST_MIGRATIONS: await readD1Migrations("./migrations") } },
 		})),
 	],
@@ -537,7 +546,7 @@ export function DraftReview({ draft }: { draft: Draft }) {
 }
 ```
 
-`src/tracker.tsx` gets the draft route at the end. It asks for a draft and shows it in the same version form you already use. If the application already has a company's version, the draft starts from that version and fills in its form; otherwise it starts from everything in your master template, as a new version for the company:
+`src/tracker.tsx` gets the draft route at the end. It asks for a draft and shows it in the same version form you already use. If the application already has a company's version, the draft starts from that version and fills in its form; otherwise it starts from everything in your master template, as a new version for the company. Saving a draft into an existing version replaces what that version shows now:
 
 ```tsx title="src/tracker.tsx"
 import { type Context, Hono } from "hono";
@@ -1358,7 +1367,7 @@ function columns(input: ApplicationInput) {
 
 ## Test it
 
-The tests use a stand-in for Workers AI that answers with a draft on purpose full of problems: a highlight picked twice, a highlight that doesn't exist, and a summary claiming a tool and a degree from the job description. They check that the draft route is behind the sign-in, saves nothing, sends the job description marked as the job description, and flags both claims. They check that highlights come out word for word and only once, that an answer in the wrong shape is ignored, and that saving a draft creates the version, links it to its application, and keeps what you typed when something needs fixing:
+The tests use a stand-in for Workers AI that answers with a draft that's full of problems on purpose: a highlight picked twice, a highlight that doesn't exist, and a summary claiming a tool and a degree from the job description. They check that the draft route is behind the sign-in, saves nothing, sends the job description marked as the job description, and flags both claims. They check that highlights come out word for word and only once, that an answer in the wrong shape is ignored, and that saving a draft creates the version, links it to its application, and keeps what you typed when something needs fixing:
 
 ```ts title="test/draft.test.ts"
 import { createExecutionContext, waitOnExecutionContext } from "cloudflare:test";
@@ -1616,7 +1625,7 @@ Your agent notes in your project's `AGENTS.md` that the admin page's drafts use 
 
 ## Try it
 
-- Open an application that has a job description and press **Draft a version**. Read the review, edit anything you'd say differently, and save it, or leave without saving.
+- Open an application that has a job description and press **Draft a version**. Read the review, edit anything you'd say differently, and save it when you're happy. You can switch it off or delete it later.
 - Open the version's link and compare it with `/resume`.
 
 ## Try to make it invent something
@@ -1629,30 +1638,30 @@ Your agent adds a test application for a job that wants things you don't have: a
 
 Don't save it. Your agent deletes the test application afterwards.
 
+## Check it works
+
+- **Draft a version** fills in the version form from the job description, and nothing changes until you save.
+- The version you saved from a draft is at `yourdomain/resume/<company>`, uses only highlights and skills from your master template, word for word, and is linked to its application.
+- In the test, no highlight or skill changed wording, and you looked at what "Check these words" caught and what it missed.
+
 ## Clean up
 
-Most of what you built costs nothing while it sits there: Workers, D1, R2, Browser Run, Workers AI, Access, and Email Routing all stay inside their free allowances for one person's job search. The one thing that keeps costing money is your domain, if you bought one, when it renews each year.
+Most of what you built costs nothing while it sits there: Workers, D1, R2, Browser Run, Workers AI, Access, and Email Routing all stay inside their free allowances for one person's job search. The one thing that keeps costing money is your domain, if you bought one, when it renews each year (and the Workers Paid plan's monthly fee, if you're on it).
 
 When your search is over, you have a few choices, and your agent can help with each:
 
 - **Leave it all as it is.** Your resume stays at your address for the next time.
 - **Turn things off.** Switch versions off in your admin page, or delete the ones you no longer need. Your agent can remove the email forwarding rule, so the address stops working.
 - **Remove what the course created.** Your agent shows you the list in your project's `AGENTS.md` and removes what you choose, the same way as "Starting over". It offers to save a copy of your tracker first.
-- **Let the domain go.** Your agent can turn off auto-renew, and the domain stays yours until the end of the year you paid for. It never deletes a domain.
-
-## Check it works
-
-- **Draft a version** fills in the version form from the job description, and nothing changes until you save.
-- The version you saved from a draft is at `yourdomain/resume/<company>`, uses only highlights and skills from your master template, word for word, and is linked to its application.
-- In the test, anything the AI borrowed from the posting was flagged for you to check.
+- **Let the domain go.** If you bought it through Cloudflare Registrar, your agent can turn off auto-renew; elsewhere, you turn it off at your registrar. The domain stays yours until the end of the period you paid for. Your agent never deletes a domain.
 
 ## Keep building: prompts to try
 
-You've finished the course. Everything below is outside it: ideas to play with, written as prompts you can paste into your agent from your project folder. They aren't part of the course's checks, so expect to try things and adjust. Before your agent adds anything new to your Cloudflare account, ask it to say what and to add it to the list in your project's `AGENTS.md`, so "Start over" and clean-up still know about it.
+You've finished the course. Everything below is outside it: ideas to play with, written as prompts you can paste into your agent from your project folder. They aren't part of the course's checks, so expect to try things and adjust. Before your agent adds anything new to your Cloudflare account, ask it to say what and to add it to the list in your project's `AGENTS.md`, so "Starting over" and "Clean up" still know about it.
 
 **Your applications**
 
-- "When I paste a job posting's link into a new application, fetch the page with Browser Run, pull out the company, job title, and job description, and fill in the rest of the form for me to check before I save. If a site blocks it or needs a sign-in, tell me so I can paste it myself."
+- "When I paste a job posting's link into a new application, fetch the page with Browser Run (only from sites whose terms allow it), pull out the company, job title, and job description, and fill in the rest of the form for me to check before I save. If a site blocks it or needs a sign-in, tell me so I can paste it myself."
 - "Add a follow-up date to each application, and show the ones due this week at the top of my tracker."
 - "Add a Download as CSV button to my tracker, so I can keep a copy in a spreadsheet."
 - "Look at every job description saved in my tracker. Show me which skills and requirements come up most often, and which of my highlights speak to each, as a new page in my admin."
@@ -1671,11 +1680,11 @@ You've finished the course. Everything below is outside it: ideas to play with, 
 
 **How it looks**
 
-- Browse the community themes at [jsonresume.org/themes](https://jsonresume.org/themes) and note two or three you like, then: "Add the JSON Resume themes [theme], [theme], and [theme] from jsonresume.org to my resume, as choices in the theme list on my admin page next to my own. Install each one's npm package and render each version with it from the same data my pages use. Keep my pages hidden from search engines and my PDF link working, and check each theme's PDF still prints well. Tell me if a theme doesn't run in my Worker, loads anything from another site, or ignores the section order I set." (Your resume already uses the JSON Resume format, so its themes can read it. Each theme draws the whole page its own way, so your section order may not carry over, and many load their fonts from Google. Most are under the MIT license.)
+- Browse the community themes at [jsonresume.org/themes](https://jsonresume.org/themes) and note two or three you like, then: "Add the JSON Resume themes [theme], [theme], and [theme] from jsonresume.org to my resume, as choices in the theme list on my admin page next to my own. Install each one's npm package and render each version with it from the same data my pages use. Keep my pages hidden from search engines and my PDF link working, and check each theme's PDF still prints well. Tell me if a theme doesn't run in my Worker, loads anything from another site, or ignores the section order I set." (Your resume already uses the JSON Resume format, so its themes can read it. Each theme draws the whole page its own way, so your section order may not carry over, and many load their fonts from Google. Check each theme's license.)
 - "Make a new theme for my resume using [company]'s brand colors, and let me pick it for that company's version."
 - "Use my own font in the PDFs." (Browser Run can load [custom fonts](https://developers.cloudflare.com/browser-run/features/custom-fonts/).)
 - "Add a QR code to each version's PDF that links to its live page."
 
 **Your AI use**
 
-- "Put AI Gateway between my Worker and Workers AI, so I can see each draft's request and set a rate limit." ([AI Gateway](https://developers.cloudflare.com/ai-gateway/))
+- "Put AI Gateway between my Worker and Workers AI, so I can see each draft's request and set a rate limit." ([AI Gateway](https://developers.cloudflare.com/ai-gateway/). Its logs keep each request, your resume and the job description included; turn logging off if you'd rather not.)

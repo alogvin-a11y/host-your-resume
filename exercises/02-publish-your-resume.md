@@ -24,18 +24,14 @@ agent-instructions: |
   be theirs: choosing what goes on the page, picking the look, and opening
   the page on their phone.
 
-  Do name the Cloudflare product behind each change when it first comes
-  up, with what it is in plain words: "Cloudflare D1, Cloudflare's
-  database", "Cloudflare Access", "R2, Cloudflare's file storage". Helping
-  the student learn Cloudflare is part of the course, and a product name
-  isn't a technical detail.
+  Do name the Cloudflare product when it first comes up, in plain words
+  ("Cloudflare D1, Cloudflare's database", "Cloudflare Access", "R2,
+  Cloudflare's file storage"): learning Cloudflare is part of the course.
 
-  Stay on the course. If you notice a problem outside it, like an error on
-  the student's existing site, mention it once, say plainly whether this
-  course caused it, and say: "When you're done with this Dev School course,
-  ask your agent to look into this." Don't offer to investigate now, and
-  don't ask whether they want you to. Only deal with it now if it stops this
-  exercise from working, and say that's why.
+  Stay on the course. Mention a problem outside it (an error on their
+  existing site, say) once, with whether this course caused it, and: "When
+  you're done with this Dev School course, ask your agent to look into
+  this." Don't offer to investigate now, unless it blocks this exercise.
 
   This builds on the project from "Claim your domain". Read its `AGENTS.md`
   for where the resume lives (whole domain, routes on a shared site, or
@@ -50,6 +46,17 @@ agent-instructions: |
   copy the original into the project. Show the student what you pulled out,
   section by section, and wait for them to confirm or correct it.
 
+  Fit the code to their resume, not the other way round. Set `SECTIONS` to
+  the order their resume uses. If it has a section the example lacks
+  (volunteering, awards, languages, publications), add it to `Resume`,
+  `SECTIONS`, `SECTION_TITLES`, and the page with JSON Resume's field
+  names; never drop it or fold it into another section. Dates are stored
+  as `YYYY-MM` and shown as "Mar 2021": tell the student, and keep their
+  own text for anything that isn't a date.
+
+  Redraw the picture from "Claim your domain", adding only one piece:
+  `resume.json` feeding the Worker.
+
   Privacy review ("Decide what stays private"): go through every contact
   detail you found, recommend what the body says, and let the student
   decide each one. Before you start, ask them one scenario question and
@@ -60,19 +67,15 @@ agent-instructions: |
   suggestions, not endorsements, and that the student should check the
   price and privacy terms themselves.
 
-  Looks: show the student all three themes before they choose, by sharing
-  the deployed (or local) `/resume?theme=classic`, `?theme=modern`, and
-  `?theme=minimal` links. "One look": keep only the theme they pick in
+  Looks: once the page is built, start `npm run dev` and show the student
+  all three themes before they choose, with the local
+  `/resume?theme=classic`, `?theme=modern`, and `?theme=minimal` links.
+  "One look": keep only the theme they pick in
   `themes` and make it the default. "A few to pick from": keep the ones
   they like and ask which is the default. Set `colorMode` from their color
   answer: light, dark, auto (follow the device), or switch (a button).
 
-  If the resume shares the domain with another site, leave out the home
-  page redirect and its test: the home page is the site's.
-
-  This exercise creates nothing new on Cloudflare. Add a line to the
-  project's `AGENTS.md` that `src/resume.json` holds the student's contact
-  details, so the project shouldn't go in a public repository.
+  Add the `AGENTS.md` note "Publish it" describes.
 
   Try-it steps come before the check: have the student open the page on
   their phone, open their browser's print preview to see the printed
@@ -107,12 +110,14 @@ By the end, you'll have:
 Your resume becomes a data file, `resume.json`, and the Worker builds the page from it each time someone visits:
 
 ```text
-resume.json ──▶ your Worker ──▶ the page, in the look you chose
+visitor ──▶ yourdomain/resume ──▶ Cloudflare ──▶ your Worker ──▶ the page, in the look you chose
+                                                      ▲
+                                                 resume.json
 ```
 
 Keeping your words separate from the look is what makes the rest of the course possible. Changing the theme never touches your words, and in the next exercise each company's version starts from this same file.
 
-The file follows [JSON Resume](https://jsonresume.org/schema), an open standard for resumes, so it isn't tied to this course. It has sections for your basics (name, title, contact details), work, projects, education, certifications, and skills. A section you don't have just stays empty.
+The file follows [JSON Resume](https://jsonresume.org/schema), an open standard for resumes, so it isn't tied to this course. It has sections for your basics (name, title, contact details), work, projects, education, certifications, and skills. A section you don't have just stays empty, and if yours has one that isn't here, like volunteering or awards, your agent adds it.
 
 ## Bring your resume
 
@@ -135,7 +140,7 @@ Your resume page is public. Anyone with the link can read it, and links get forw
 | Detail | Recommendation |
 | --- | --- |
 | Street address | Leave it off. City and state, or "Remote", is all an employer needs. |
-| Email | Use the address on your domain from "Claim your domain", like `jobs@janedoe.dev`, rather than your personal one. You can switch it off once your search is over. |
+| Email | Use the address on your domain from "Claim your domain", like `jobs@janedoe.dev`, rather than your personal one. You can switch it off once your search is over. No domain yet? Use a separate address just for applications. |
 | Phone | Use a dedicated number for job applications, or leave it off: most recruiters email first. |
 | Date of birth, photo, ID numbers | Leave them off. |
 | References | "Available on request", not their names and numbers. |
@@ -205,7 +210,7 @@ Your agent writes what it found into `src/resume.json`, word for word. Here's th
 }
 ```
 
-Next to it, `src/resume.ts` describes the file's shape, and names the sections a resume can have, in the order the page shows them. When something in `resume.json` doesn't fit (say, a job with no title), the project's checks fail before anything goes live:
+Next to it, `src/resume.ts` describes the file's shape, and names the sections a resume can have, in the order the page shows them. Your agent puts them in the order your resume has them. When something in `resume.json` doesn't fit (say, a job with no title), the project's checks fail before anything goes live:
 
 ```ts title="src/resume.ts"
 // The shape of resume.json. It follows the JSON Resume standard
@@ -273,7 +278,7 @@ export const resume: Resume = data;
 
 `src/themes.ts` holds three themes: **Classic**, **Modern**, and **Minimal**. Each sets the fonts, an accent color, and a light and a dark set of colors. The layout is the same in all three.
 
-Your agent shows you each one by adding `?theme=` to the address, like `yourdomain/resume?theme=modern`. If you want one look, it keeps only that theme. If you want a few to pick from, it keeps the ones you like, and you choose which one `/resume` shows.
+Once the page is built (the next section), your agent starts it on your computer with `npm run dev` and shows you each one by adding `?theme=` to the address, like `http://localhost:5173/resume?theme=modern`. If you want one look, it keeps only that theme. If you want a few to pick from, it keeps the ones you like, and you choose which one `/resume` shows.
 
 `colorMode` decides light and dark:
 
@@ -440,7 +445,7 @@ export const modeSwitchScript = `(() => {
 
 ## Build the page
 
-`src/ResumePage.tsx` lays out each section of `resume.json`, in order. Each section is drawn on its own, so later on a version of your resume can show fewer sections or put them in a different order. Your resume's text goes into the page as text, never as code, and links only ever go to web addresses. The first line of the page, `<!DOCTYPE html>`, tells browsers to use today's layout rules rather than old compatibility ones:
+`src/ResumePage.tsx` lays out each section of `resume.json`, in order. Each section is drawn on its own, so later on a version of your resume can show fewer sections or put them in a different order. Your resume's text goes into the page as text, never as code, and links only ever go to web addresses or your email. The first line of the page, `<!DOCTYPE html>`, tells browsers to use today's layout rules rather than old compatibility ones:
 
 ```tsx title="src/ResumePage.tsx"
 import { raw } from "hono/html";
@@ -652,7 +657,7 @@ export function ResumePage({
 }
 ```
 
-`src/index.tsx` replaces the placeholder with the real page. If your resume shares the domain with another site, your agent leaves out the home page line: your home page is your site's.
+`src/index.tsx` replaces the placeholder with the real page. The home page line stays: on a domain shared with your site, it only answers on your `workers.dev` address, and your home page is still your site's.
 
 ```tsx title="src/index.tsx"
 import { Hono } from "hono";
@@ -675,7 +680,8 @@ app.get("/resume", (c) => {
 	return c.html(<ResumePage resume={resume} theme={theme} />);
 });
 
-// The Worker has the whole domain, so the home page sends visitors to the resume.
+// The home page sends visitors to the resume. On a domain shared with a site,
+// routes never send the home page here, so this only answers on workers.dev.
 app.get("/", (c) => c.redirect("/resume"));
 
 export default app;
@@ -689,7 +695,7 @@ This keeps your page out of search results. It doesn't make it private: anyone w
 
 ## Test it
 
-The tests check that the page shows your name, starts with the line for today's layout rules, tells search engines to stay away, and keeps a street address and postal code out of `resume.json`. If you share the domain with another site, your agent leaves out the last test.
+The tests check that the page shows your name, starts with the line for today's layout rules, tells search engines to stay away, keeps a street address and postal code out of `resume.json`, and sends the home page to your resume.
 
 The page turns a few characters into codes so browsers show them as text: an `&` in your resume is `&amp;` in the page's HTML, and an apostrophe is `&#39;`. A small helper makes the tests compare the same way:
 
@@ -735,7 +741,7 @@ it("ignores a theme that doesn't exist", async () => {
 	expect(response.status).toBe(200);
 });
 
-it("keeps a street address and postal code off the page", () => {
+it("keeps a street address and postal code out of resume.json", () => {
 	const location: Record<string, unknown> = { ...resume.basics.location };
 	expect(location.address).toBeUndefined();
 	expect(location.postalCode).toBeUndefined();
@@ -772,6 +778,6 @@ Nothing new is created on Cloudflare: this replaces the code of the Worker you a
 
 ## Check it works
 
-- `https://yourdomain/resume` shows your resume, with only the contact details you chose.
+- `https://yourdomain/resume` (or your `workers.dev` address) shows your resume, with only the contact details you chose.
 - Each theme you kept works at `?theme=`.
 - The page tells search engines not to list it.
